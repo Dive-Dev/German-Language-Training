@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DeutschWeg — Learn German A1 to C2 (English + German)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#dashboard" class="brand" id="brand-link">
+          <span class="brand-flag" aria-hidden="true">DE</span>
+          <div>
+            <strong>DeutschWeg</strong>
+            <span class="brand-sub">A1 – C2 Bilingual &amp; CEFR Tracker</span>
+          </div>
+        </a>
+
+        <nav class="main-nav" aria-label="Primary navigation">
+          <button class="nav-btn active" data-view="dashboard">CEFR Tracker</button>
+          <button class="nav-btn" data-view="lessons">Lessons &amp; Grammar</button>
+          <button class="nav-btn" data-view="flashcards">Quick Flashcards</button>
+          <button class="nav-btn" data-view="cheatsheet">Grammar Cheat Sheet</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="mode-toggle" class="pill-btn" title="Switch between Bilingual (EN+DE) and German Focus mode">
+            EN + DE Mode
+          </button>
+          <div id="auth-slot"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="alert-banner" class="alert-banner hidden"></div>
+      <div id="view-root">
+        <div class="loading-state">Loading your German CEFR workspace...</div>
+      </div>
+    </main>
+
+    <div id="sso-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sso-modal-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <span class="badge-soft">Single Sign-On (SSO)</span>
+            <h2 id="sso-modal-title">Sign in to save your CEFR progress</h2>
+          </div>
+          <button id="close-sso-modal" class="icon-btn" aria-label="Close modal">✕</button>
+        </div>
+        <p class="muted">
+          Authenticate with SSO to track your A1–C2 completion, vocabulary mastery, quiz scores, and study streak.
+        </p>
+        <div id="sso-providers-list" class="sso-list"></div>
+      </div>
+    </div>
+
+    <div id="placement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="placement-title">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <span class="badge-soft">Quick CEFR Check</span>
+            <h2 id="placement-title">2-Minute German Level Finder (A1–C2)</h2>
+          </div>
+          <button id="close-placement-modal" class="icon-btn" aria-label="Close placement check">✕</button>
+        </div>
+        <div id="placement-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

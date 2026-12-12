@@ -1,0 +1,16 @@
+{
+  "name": "deutschweg-cefr",
+  "version": "1.0.0",
+  "description": "Simple bilingual English-German CEFR A1-C2 learning platform with SSO authentication and CEFR progress tracking.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "build:pages": "node scripts/build-pages.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}
