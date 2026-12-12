@@ -1,116 +1,40 @@
-const SESSION_KEY = 'dw_sso_session_v2';
-const PKCE_STATE_KEY = 'dw_pkce_pending_v2';
+const SESSION_KEY = 'dw_auth_session_v3';
 const LOCAL_ACCOUNTS_KEY = 'dw_local_accounts_v2';
-const SSO_RUNTIME_CFG_KEY = 'dw_sso_runtime_cfg_v1';
+const OTP_CHALLENGES_KEY = 'dw_otp_challenges_v1';
 
-function base64Url(buffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function randomString(len = 32) {
-  const bytes = new Uint8Array(len);
+function randomHex(byteLen = 12) {
+  const bytes = new Uint8Array(byteLen);
   crypto.getRandomValues(bytes);
-  return base64Url(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }
 
-async function sha256Challenge(verifier) {
-  const data = new TextEncoder().encode(verifier);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return base64Url(digest);
+function generateSixDigitOtp() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return String(100000 + (arr[0] % 900000));
 }
 
-async function hashPasswordSalted(password, saltHex) {
-  const raw = new TextEncoder().encode(`${saltHex}:${password}`);
+async function sha256Hex(text) {
+  const raw = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest('SHA-256', raw);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 }
 
-export function getRedirectUri() {
-  return `${window.location.origin}${window.location.pathname}`;
-}
+export function validateAndFormatPhone(countryCode, rawNumber) {
+  const digits = String(rawNumber || '').replace(/[\s\-().]/g, '');
+  const prefix = String(countryCode || '').trim();
+  const combined = digits.startsWith('+') ? digits : `${prefix}${digits}`;
 
-export function getEffectiveSsoConfig() {
-  const base = window.DEUTSCHWEG_CONFIG || {};
-  let runtime = {};
-  try {
-    const raw = localStorage.getItem(SSO_RUNTIME_CFG_KEY);
-    if (raw) runtime = JSON.parse(raw);
-  } catch {
-    runtime = {};
+  if (!/^\+[1-9]\d{6,14}$/.test(combined)) {
+    throw new Error(
+      'Enter a valid phone number (7–15 digits total with country code, e.g., +49 170 1234567).'
+    );
   }
-
-  const googleClientId = runtime.googleClientId || base.google?.clientId || '';
-  const oidcClientId = runtime.oidcClientId || base.oidc?.clientId || '';
-  const oidcAuthorizeUrl = runtime.oidcAuthorizeUrl || base.oidc?.authorizeUrl || '';
-  const oidcTokenUrl = runtime.oidcTokenUrl || base.oidc?.tokenUrl || '';
-  const oidcUserinfoUrl = runtime.oidcUserinfoUrl || base.oidc?.userinfoUrl || '';
-  const oidcName = runtime.oidcName || base.oidc?.name || 'Enterprise SSO';
-
-  return {
-    enableDemoSso: base.enableDemoSso !== false,
-    google: {
-      ...(base.google || {}),
-      name: 'Google',
-      clientId: googleClientId,
-      authorizeUrl: base.google?.authorizeUrl || 'https://accounts.google.com/o/oauth2/v2/auth',
-      tokenUrl: base.google?.tokenUrl || 'https://oauth2.googleapis.com/token',
-      userinfoUrl: base.google?.userinfoUrl || 'https://openidconnect.googleapis.com/v1/userinfo',
-      scope: base.google?.scope || 'openid profile email',
-      enabled: Boolean(googleClientId && (runtime.googleClientId || base.google?.enabled !== false)),
-    },
-    oidc: {
-      ...(base.oidc || {}),
-      name: oidcName,
-      clientId: oidcClientId,
-      authorizeUrl: oidcAuthorizeUrl,
-      tokenUrl: oidcTokenUrl,
-      userinfoUrl: oidcUserinfoUrl,
-      scope: base.oidc?.scope || 'openid profile email',
-      enabled: Boolean(oidcClientId && oidcAuthorizeUrl && oidcTokenUrl && oidcUserinfoUrl),
-    },
-  };
-}
-
-export function saveSsoRuntimeConfig(partial) {
-  const existing = (() => {
-    try {
-      return JSON.parse(localStorage.getItem(SSO_RUNTIME_CFG_KEY) || '{}');
-    } catch {
-      return {};
-    }
-  })();
-  const next = { ...existing, ...partial };
-  localStorage.setItem(SSO_RUNTIME_CFG_KEY, JSON.stringify(next));
-  return getEffectiveSsoConfig();
-}
-
-export function getConfiguredProviders() {
-  const cfg = getEffectiveSsoConfig();
-  return [
-    {
-      id: 'google',
-      name: cfg.google.name,
-      enabled: cfg.google.enabled,
-      kind: 'pkce',
-    },
-    {
-      id: 'oidc',
-      name: cfg.oidc.name,
-      enabled: cfg.oidc.enabled,
-      kind: 'pkce',
-    },
-    {
-      id: 'demo',
-      name: 'Quick Demo SSO',
-      enabled: cfg.enableDemoSso,
-      kind: 'demo',
-    },
-  ];
+  return combined;
 }
 
 export function getCurrentSessionUser() {
@@ -125,7 +49,7 @@ export function getCurrentSessionUser() {
   }
 }
 
-export function signOutSso() {
+export function signOutAccount() {
   localStorage.removeItem(SESSION_KEY);
   fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
 }
@@ -138,7 +62,142 @@ function loadLocalAccounts() {
   }
 }
 
-export async function signUpSimple({ name, email, password, targetCefr = 'B2' }) {
+function findAccountByPhone(accounts, phone) {
+  return Object.values(accounts).find((a) => a.phone === phone) || null;
+}
+
+function loadOtpChallenges() {
+  try {
+    return JSON.parse(localStorage.getItem(OTP_CHALLENGES_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+
+function saveOtpChallenges(map) {
+  localStorage.setItem(OTP_CHALLENGES_KEY, JSON.stringify(map));
+}
+
+export async function sendPhoneOtp(countryCode, rawNumber) {
+  const phone = validateAndFormatPhone(countryCode, rawNumber);
+  let otp = generateSixDigitOtp();
+  let expiresInSeconds = 300;
+
+  // Try backend OTP service if running on local Node server
+  try {
+    const res = await fetch('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.demoOtp) otp = data.demoOtp;
+      if (data.expiresInSeconds) expiresInSeconds = data.expiresInSeconds;
+    } else if (res.status === 400) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Invalid phone number.');
+    }
+  } catch (err) {
+    if (err.message && err.message.includes('valid phone')) throw err;
+  }
+
+  // Always store challenge client-side too so static GitHub Pages mode works 100% identically
+  const challenges = loadOtpChallenges();
+  challenges[phone] = {
+    codeHash: await sha256Hex(`${phone}:${otp}`),
+    expiresAt: Date.now() + expiresInSeconds * 1000,
+    attempts: 0,
+  };
+  saveOtpChallenges(challenges);
+
+  // Optional external SMS webhook
+  const webhook = window.DEUTSCHWEG_CONFIG?.smsOtpWebhookUrl;
+  if (webhook) {
+    fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, otp }),
+    }).catch(() => {});
+  }
+
+  return { phone, demoOtp: otp, expiresInSeconds };
+}
+
+export async function verifyPhoneOtpCode(countryCode, rawNumber, otpInput) {
+  const phone = validateAndFormatPhone(countryCode, rawNumber);
+  const cleanOtp = String(otpInput || '').trim();
+  if (!/^\d{6}$/.test(cleanOtp)) {
+    throw new Error('Please enter the 6-digit OTP code.');
+  }
+
+  const challenges = loadOtpChallenges();
+  const entry = challenges[phone];
+  if (!entry) {
+    throw new Error('No active OTP for this number. Please click Send OTP first.');
+  }
+  if (Date.now() > entry.expiresAt) {
+    delete challenges[phone];
+    saveOtpChallenges(challenges);
+    throw new Error('This OTP has expired. Please request a new code.');
+  }
+  if (entry.attempts >= 3) {
+    delete challenges[phone];
+    saveOtpChallenges(challenges);
+    throw new Error('Too many incorrect OTP attempts. Please request a new code.');
+  }
+
+  const incomingHash = await sha256Hex(`${phone}:${cleanOtp}`);
+  if (incomingHash !== entry.codeHash) {
+    entry.attempts += 1;
+    challenges[phone] = entry;
+    saveOtpChallenges(challenges);
+    throw new Error(`Incorrect OTP code (${3 - entry.attempts} attempts left).`);
+  }
+
+  delete challenges[phone];
+  saveOtpChallenges(challenges);
+  return phone;
+}
+
+export async function completePhoneOtpLogin({ countryCode, rawNumber, otp, name, targetCefr = 'B2' }) {
+  const phone = await verifyPhoneOtpCode(countryCode, rawNumber, otp);
+  const accounts = loadLocalAccounts();
+  const existing = findAccountByPhone(accounts, phone);
+
+  const user = existing
+    ? {
+        provider: 'phone',
+        subject: `phone_${phone}`,
+        email: existing.email,
+        phone,
+        name: existing.name,
+        targetCefr: existing.targetCefr || 'B2',
+        signedInAt: new Date().toISOString(),
+      }
+    : {
+        provider: 'phone',
+        subject: `phone_${phone}`,
+        email: `${phone.replace('+', '')}@phone.local`,
+        phone,
+        name: String(name || '').trim() || `Learner ${phone.slice(-4)}`,
+        targetCefr,
+        signedInAt: new Date().toISOString(),
+      };
+
+  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+
+  // Best-effort sync with local Node server if running locally
+  fetch('/api/auth/otp/verify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone, otp, name: user.name, targetCefr: user.targetCefr }),
+  }).catch(() => {});
+
+  return user;
+}
+
+export async function signUpWithPhoneOtp({ name, email, countryCode, rawNumber, password, targetCefr = 'B2', otp }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
   if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -150,14 +209,20 @@ export async function signUpSimple({ name, email, password, targetCefr = 'B2' })
 
   const accounts = loadLocalAccounts();
   if (accounts[cleanEmail]) {
-    throw new Error('An account with this email already exists. Please use Log In.');
+    throw new Error('An account with this email already exists. Please log in.');
   }
 
-  const salt = randomString(12);
-  const hash = await hashPasswordSalted(String(password), salt);
+  const phone = await verifyPhoneOtpCode(countryCode, rawNumber, otp);
+  if (findAccountByPhone(accounts, phone)) {
+    throw new Error('This phone number is already registered. Please log in with Phone OTP.');
+  }
+
+  const salt = randomHex(12);
+  const hash = await sha256Hex(`${salt}:${password}`);
   accounts[cleanEmail] = {
     name: cleanName,
     email: cleanEmail,
+    phone,
     salt,
     hash,
     targetCefr,
@@ -169,18 +234,17 @@ export async function signUpSimple({ name, email, password, targetCefr = 'B2' })
     provider: 'email',
     subject: `email_${cleanEmail}`,
     email: cleanEmail,
+    phone,
     name: cleanName,
     targetCefr,
-    avatarUrl: '',
     signedInAt: new Date().toISOString(),
   };
   localStorage.setItem(SESSION_KEY, JSON.stringify(user));
 
-  // Best-effort sync with local Node/SQLite server if running locally
   fetch('/api/auth/signup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: cleanName, email: cleanEmail, password, targetCefr }),
+    body: JSON.stringify({ name: cleanName, email: cleanEmail, phone, password, targetCefr }),
   }).catch(() => {});
 
   return user;
@@ -196,7 +260,7 @@ export async function loginSimple({ email, password }) {
   const acct = accounts[cleanEmail];
 
   if (acct) {
-    const hash = await hashPasswordSalted(String(password), acct.salt);
+    const hash = await sha256Hex(`${acct.salt}:${password}`);
     if (hash !== acct.hash) {
       throw new Error('Invalid email or password.');
     }
@@ -204,16 +268,15 @@ export async function loginSimple({ email, password }) {
       provider: 'email',
       subject: `email_${cleanEmail}`,
       email: cleanEmail,
+      phone: acct.phone || '',
       name: acct.name,
       targetCefr: acct.targetCefr || 'B2',
-      avatarUrl: '',
       signedInAt: new Date().toISOString(),
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     return user;
   }
 
-  // Fallback check against local Node/SQLite backend if available
   try {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
@@ -226,138 +289,17 @@ export async function loginSimple({ email, password }) {
         provider: 'email',
         subject: `email_${cleanEmail}`,
         email: cleanEmail,
+        phone: data.user.phone || '',
         name: data.user.name,
         targetCefr: data.user.targetCefr || 'B2',
-        avatarUrl: '',
         signedInAt: new Date().toISOString(),
       };
       localStorage.setItem(SESSION_KEY, JSON.stringify(user));
       return user;
     }
   } catch {
-    // Static GitHub Pages mode has no backend
+    // Static GitHub Pages fallback
   }
 
   throw new Error('Account not found or incorrect password. Please check your details or Sign Up.');
-}
-
-export function signInWithDemoSso({ name, email }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  if (!cleanEmail) throw new Error('Email is required for SSO sign-in.');
-  const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
-  const subject = `demo_${cleanEmail}`;
-  const user = {
-    provider: 'demo',
-    subject,
-    email: cleanEmail,
-    name: cleanName,
-    avatarUrl: '',
-    signedInAt: new Date().toISOString(),
-  };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-  return user;
-}
-
-export async function startPkceLogin(providerId) {
-  const cfg = getEffectiveSsoConfig();
-  const provider = cfg[providerId];
-  if (!provider || !provider.enabled || !provider.clientId) {
-    throw new Error(`SSO provider "${providerId}" is not configured yet.`);
-  }
-
-  const state = randomString(24);
-  const verifier = randomString(48);
-  const challenge = await sha256Challenge(verifier);
-
-  sessionStorage.setItem(
-    PKCE_STATE_KEY,
-    JSON.stringify({ providerId, state, verifier, createdAt: Date.now() })
-  );
-
-  const params = new URLSearchParams({
-    client_id: provider.clientId,
-    redirect_uri: getRedirectUri(),
-    response_type: 'code',
-    scope: provider.scope || 'openid profile email',
-    state,
-    code_challenge: challenge,
-    code_challenge_method: 'S256',
-  });
-
-  if (providerId === 'google') {
-    params.set('prompt', 'select_account');
-  }
-
-  window.location.assign(`${provider.authorizeUrl}?${params.toString()}`);
-}
-
-export async function handlePkceCallbackIfPresent() {
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get('code');
-  const state = params.get('state');
-  const error = params.get('error');
-
-  if (!code && !error) return { handled: false };
-
-  window.history.replaceState({}, '', getRedirectUri());
-
-  if (error) {
-    return { handled: true, error: params.get('error_description') || error };
-  }
-
-  const pendingRaw = sessionStorage.getItem(PKCE_STATE_KEY);
-  sessionStorage.removeItem(PKCE_STATE_KEY);
-  if (!pendingRaw) {
-    return { handled: true, error: 'Missing PKCE session state.' };
-  }
-
-  const pending = JSON.parse(pendingRaw);
-  if (pending.state !== state) {
-    return { handled: true, error: 'SSO state mismatch.' };
-  }
-
-  const cfg = getEffectiveSsoConfig();
-  const provider = cfg[pending.providerId];
-  if (!provider) {
-    return { handled: true, error: 'Unknown SSO provider.' };
-  }
-
-  const tokenRes = await fetch(provider.tokenUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({
-      client_id: provider.clientId,
-      code,
-      redirect_uri: getRedirectUri(),
-      grant_type: 'authorization_code',
-      code_verifier: pending.verifier,
-    }).toString(),
-  });
-
-  if (!tokenRes.ok) {
-    return { handled: true, error: `SSO token exchange failed (${tokenRes.status}).` };
-  }
-
-  const tokenData = await tokenRes.json();
-  const userRes = await fetch(provider.userinfoUrl, {
-    headers: { Authorization: `Bearer ${tokenData.access_token}`, Accept: 'application/json' },
-  });
-
-  if (!userRes.ok) {
-    return { handled: true, error: `Failed to fetch SSO profile (${userRes.status}).` };
-  }
-
-  const profile = await userRes.json();
-  const subject = String(profile.sub || profile.id || '');
-  const user = {
-    provider: pending.providerId,
-    subject,
-    email: profile.email || `${subject}@sso.local`,
-    name: profile.name || profile.preferred_username || profile.email || 'SSO Learner',
-    avatarUrl: profile.picture || '',
-    signedInAt: new Date().toISOString(),
-  };
-
-  localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-  return { handled: true, user };
 }

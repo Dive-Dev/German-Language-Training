@@ -67,7 +67,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <span class="badge-soft">Account &amp; Single Sign-On (SSO)</span>
+            <span class="badge-soft">Learner Account · Phone OTP &amp; Email</span>
             <h2 id="sso-modal-title">Sign In or Create Account</h2>
           </div>
           <button id="close-sso-modal" class="icon-btn" aria-label="Close modal">✕</button>
@@ -79,91 +79,88 @@
         <div id="auth-error-msg" class="auth-feedback hidden"></div>
 
         <div class="auth-tabs" role="tablist">
-          <button class="auth-tab active" type="button" id="tab-login" data-auth-tab="login">Log In</button>
+          <button class="auth-tab active" type="button" id="tab-login" data-auth-tab="login">Email Login</button>
+          <button class="auth-tab" type="button" id="tab-phone" data-auth-tab="phone">Phone OTP</button>
           <button class="auth-tab" type="button" id="tab-signup" data-auth-tab="signup">Sign Up</button>
-          <button class="auth-tab" type="button" id="tab-sso" data-auth-tab="sso">SSO &amp; Setup</button>
         </div>
 
-        <!-- Simple Log In Form -->
+        <!-- Simple Email Log In Form -->
         <form id="simple-login-form" class="auth-panel">
           <label class="small" for="login-email" style="font-weight:600;">Email</label>
-          <input id="login-email" class="text-input" type="email" placeholder="you@example.com" required />
+          <input id="login-email" class="text-input" type="email" autocomplete="email" placeholder="you@example.com" required />
           <label class="small" for="login-password" style="font-weight:600;">Password</label>
-          <input id="login-password" class="text-input" type="password" placeholder="Your password" required />
+          <input id="login-password" class="text-input" type="password" autocomplete="current-password" placeholder="Your password" required />
           <button class="btn btn-primary" type="submit" style="width:100%;">Log In</button>
         </form>
 
-        <!-- Simple Sign Up Form -->
-        <form id="simple-signup-form" class="auth-panel hidden">
-          <label class="small" for="signup-name" style="font-weight:600;">Full Name</label>
-          <input id="signup-name" class="text-input" type="text" placeholder="e.g., Maya Lin" required />
-          <label class="small" for="signup-email" style="font-weight:600;">Email</label>
-          <input id="signup-email" class="text-input" type="email" placeholder="maya@example.com" required />
-          <label class="small" for="signup-password" style="font-weight:600;">Password (min 6 chars)</label>
-          <input id="signup-password" class="text-input" type="password" minlength="6" placeholder="Create a password" required />
-          <label class="small" for="signup-cefr" style="font-weight:600;">Target German Level</label>
-          <select id="signup-cefr" class="unit-select">
-            <option value="A1">A1 — Beginner</option>
-            <option value="A2">A2 — Elementary</option>
-            <option value="B1">B1 — Intermediate</option>
-            <option value="B2" selected>B2 — Upper Intermediate</option>
-            <option value="C1">C1 — Advanced</option>
-            <option value="C2">C2 — Mastery</option>
-          </select>
-          <button class="btn btn-primary" type="submit" style="width:100%;">Create Account &amp; Start</button>
-        </form>
-
-        <!-- SSO Section (Always visible below divider or focused on SSO tab) -->
-        <div id="sso-section">
-          <div class="auth-divider"><span>Or continue with SSO</span></div>
-          <div id="sso-providers-list" class="sso-list"></div>
-
-          <div id="demo-sso-drawer" class="demo-sso-drawer hidden">
-            <hr />
-            <div class="small" style="font-weight:700;margin-bottom:0.5rem;">Quick Demo SSO Account</div>
-            <div style="display:grid;gap:0.45rem;margin-bottom:0.75rem;">
-              <button class="btn btn-secondary btn-sm" type="button" data-demo-preset="Alex Rivera|alex.rivera@example.org">
-                Alex Rivera (alex.rivera@example.org) →
-              </button>
-              <button class="btn btn-secondary btn-sm" type="button" data-demo-preset="Priya Sharma|priya.sharma@example.org">
-                Priya Sharma (priya.sharma@example.org) →
-              </button>
+        <!-- Phone + OTP Login Form -->
+        <div id="phone-otp-panel" class="auth-panel hidden">
+          <form id="phone-send-otp-form">
+            <label class="small" for="otp-login-phone" style="font-weight:600;">Phone Number (with Country Code)</label>
+            <div class="phone-row">
+              <select id="otp-login-country" class="country-select" aria-label="Country code">
+                <option value="+49">🇩🇪 +49</option>
+                <option value="+43">🇦🇹 +43</option>
+                <option value="+41">🇨🇭 +41</option>
+                <option value="+91" selected>🇮🇳 +91</option>
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="">Other (+...)</option>
+              </select>
+              <input id="otp-login-phone" class="text-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876543210" required />
             </div>
-            <form id="demo-sso-form">
-              <label class="small" for="demo-name" style="font-weight:600;">Name</label>
-              <input id="demo-name" class="text-input" type="text" placeholder="Your Name" required />
-              <label class="small" for="demo-email" style="font-weight:600;">Email</label>
-              <input id="demo-email" class="text-input" type="email" placeholder="you@domain.com" required />
-              <button class="btn btn-primary" type="submit" style="width:100%;">Continue with Demo SSO</button>
-            </form>
-          </div>
+            <label class="small" for="otp-login-name" style="font-weight:600;">Your Name (for new learners)</label>
+            <input id="otp-login-name" class="text-input" type="text" autocomplete="name" placeholder="e.g., Alex Rivera" />
+            <button class="btn btn-secondary" type="submit" style="width:100%;">Send 6-Digit OTP</button>
+          </form>
 
-          <div style="margin-top:0.85rem;text-align:center;">
-            <button id="toggle-sso-setup" class="pill-btn" type="button" style="font-size:0.78rem;">
-              ⚙ Configure Google / OIDC SSO
-            </button>
-          </div>
+          <form id="phone-verify-otp-form" class="hidden" style="margin-top:0.85rem;">
+            <div id="otp-login-preview" class="otp-preview-box"></div>
+            <label class="small" for="otp-login-code" style="font-weight:600;">Enter 6-Digit OTP</label>
+            <input id="otp-login-code" class="text-input otp-code-input" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" required />
+            <button class="btn btn-primary" type="submit" style="width:100%;">Verify OTP &amp; Log In</button>
+          </form>
+        </div>
 
-          <form id="sso-setup-form" class="demo-sso-drawer hidden" style="margin-top:0.75rem;">
-            <hr />
-            <div class="small" style="font-weight:700;margin-bottom:0.35rem;">OAuth 2.0 PKCE SSO Setup</div>
-            <p class="small muted" style="margin:0 0 0.5rem;">
-              Add this exact Authorized Redirect URI in Google Cloud Console or your OIDC provider:
-            </p>
-            <div class="pattern-box" id="sso-redirect-uri-box" style="font-size:0.76rem;padding:0.45rem 0.65rem;margin-bottom:0.65rem;"></div>
-            <label class="small" for="cfg-google-client-id" style="font-weight:600;">Google OAuth Client ID (Optional)</label>
-            <input id="cfg-google-client-id" class="text-input" type="text" placeholder="123456-abc.apps.googleusercontent.com" />
-            <label class="small" for="cfg-oidc-name" style="font-weight:600;">OIDC Provider Name (Optional)</label>
-            <input id="cfg-oidc-name" class="text-input" type="text" placeholder="e.g., Okta / Auth0 / Keycloak" />
-            <label class="small" for="cfg-oidc-client-id" style="font-weight:600;">OIDC Client ID</label>
-            <input id="cfg-oidc-client-id" class="text-input" type="text" placeholder="your-oidc-client-id" />
-            <label class="small" for="cfg-oidc-auth-url" style="font-weight:600;">OIDC Authorize URL</label>
-            <input id="cfg-oidc-auth-url" class="text-input" type="url" placeholder="https://idp.example.com/authorize" />
-            <label class="small" for="cfg-oidc-token-url" style="font-weight:600;">OIDC Token URL</label>
-            <input id="cfg-oidc-token-url" class="text-input" type="url" placeholder="https://idp.example.com/oauth/token" />
-            <label class="small" for="cfg-oidc-userinfo-url" style="font-weight:600;">OIDC UserInfo URL</label>
-            <input id="cfg-oidc-userinfo-url" class="text-input" type="url" placeholder="https://idp.example.com/userinfo" />
-            <button class="btn btn-primary btn-sm" type="submit" style="width:100%;">Save &amp; Enable SSO</button>
+        <!-- Simple Sign Up Form with Phone Validation + OTP -->
+        <div id="signup-panel" class="auth-panel hidden">
+          <form id="simple-signup-form">
+            <label class="small" for="signup-name" style="font-weight:600;">Full Name</label>
+            <input id="signup-name" class="text-input" type="text" autocomplete="name" placeholder="e.g., Maya Lin" required />
+            <label class="small" for="signup-email" style="font-weight:600;">Email</label>
+            <input id="signup-email" class="text-input" type="email" autocomplete="email" placeholder="maya@example.com" required />
+            <label class="small" for="signup-phone" style="font-weight:600;">Phone Number (Validated + OTP)</label>
+            <div class="phone-row">
+              <select id="signup-country" class="country-select" aria-label="Country code">
+                <option value="+49">🇩🇪 +49</option>
+                <option value="+43">🇦🇹 +43</option>
+                <option value="+41">🇨🇭 +41</option>
+                <option value="+91" selected>🇮🇳 +91</option>
+                <option value="+1">🇺🇸 +1</option>
+                <option value="+44">🇬🇧 +44</option>
+                <option value="">Other (+...)</option>
+              </select>
+              <input id="signup-phone" class="text-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876543210" required />
+            </div>
+            <label class="small" for="signup-password" style="font-weight:600;">Password (min 6 chars)</label>
+            <input id="signup-password" class="text-input" type="password" autocomplete="new-password" minlength="6" placeholder="Create a password" required />
+            <label class="small" for="signup-cefr" style="font-weight:600;">Target German Level</label>
+            <select id="signup-cefr" class="unit-select">
+              <option value="A1">A1 — Beginner</option>
+              <option value="A2">A2 — Elementary</option>
+              <option value="B1">B1 — Intermediate</option>
+              <option value="B2" selected>B2 — Upper Intermediate</option>
+              <option value="C1">C1 — Advanced</option>
+              <option value="C2">C2 — Mastery</option>
+            </select>
+            <button id="signup-send-otp-btn" class="btn btn-primary" type="submit" style="width:100%;">Send Verification OTP</button>
+          </form>
+
+          <form id="signup-verify-otp-form" class="hidden" style="margin-top:0.85rem;">
+            <div id="signup-otp-preview" class="otp-preview-box"></div>
+            <label class="small" for="signup-otp-code" style="font-weight:600;">Enter 6-Digit Verification OTP</label>
+            <input id="signup-otp-code" class="text-input otp-code-input" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" required />
+            <button class="btn btn-primary" type="submit" style="width:100%;">Verify OTP &amp; Create Account</button>
           </form>
         </div>
       </div>

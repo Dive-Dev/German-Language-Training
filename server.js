@@ -148,13 +148,24 @@ function createApp(overrides = {}) {
           const user = db.signupLocalAccount({
             name: body.name,
             email: body.email,
+            phone: body.phone,
             password: body.password,
             targetCefr: body.targetCefr,
           });
           sendJson(
             res,
             201,
-            { ok: true, user: { id: user.id, name: user.name, email: user.email, provider: user.sso_provider, targetCefr: user.target_cefr } },
+            {
+              ok: true,
+              user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                provider: user.sso_provider,
+                targetCefr: user.target_cefr,
+              },
+            },
             { 'Set-Cookie': auth.createSessionCookie(user.id) }
           );
         } catch (err) {
@@ -173,11 +184,69 @@ function createApp(overrides = {}) {
           sendJson(
             res,
             200,
-            { ok: true, user: { id: user.id, name: user.name, email: user.email, provider: user.sso_provider, targetCefr: user.target_cefr } },
+            {
+              ok: true,
+              user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                provider: user.sso_provider,
+                targetCefr: user.target_cefr,
+              },
+            },
             { 'Set-Cookie': auth.createSessionCookie(user.id) }
           );
         } catch (err) {
           sendJson(res, 401, { error: err.message || 'Invalid credentials.' });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/auth/otp/send') {
+        try {
+          const body = await readJsonBody(req);
+          const result = db.createOtpChallenge(body.phone);
+          sendJson(res, 200, {
+            ok: true,
+            phone: result.phone,
+            expiresInSeconds: result.expiresInSeconds,
+            demoOtp: result.otp,
+          });
+        } catch (err) {
+          sendJson(res, 400, { error: err.message || 'Could not send OTP.' });
+        }
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/auth/otp/verify') {
+        try {
+          const body = await readJsonBody(req);
+          const user = db.verifyOtpChallenge({
+            phone: body.phone,
+            otp: body.otp,
+            name: body.name,
+            email: body.email,
+            targetCefr: body.targetCefr,
+          });
+          sendJson(
+            res,
+            200,
+            {
+              ok: true,
+              user: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                phone: user.phone,
+                provider: user.sso_provider,
+                targetCefr: user.target_cefr,
+              },
+            },
+            { 'Set-Cookie': auth.createSessionCookie(user.id) }
+          );
+        } catch (err) {
+          sendJson(res, 400, { error: err.message || 'OTP verification failed.' });
         }
         return;
       }

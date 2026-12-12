@@ -44,7 +44,7 @@ export function renderDashboardView(state) {
     ? `
       <section class="card hero-visual">
         <div>
-          <span class="badge-soft">600 Bilingual Pages (100/Level) · GitHub Pages Ready · SSO</span>
+          <span class="badge-soft">600 Bilingual Pages (100/Level) · GitHub Pages Ready</span>
           <h1>Learn German A1 to C2 Easily (English + German)</h1>
           <p class="muted" style="max-width:640px;margin:0 0 1rem;">
             100 structured pages per CEFR level (A1, A2, B1, B2, C1, C2) covering grammar, color-coded articles, German audio pronunciation, flashcards, and quizzes—built for every screen size.
@@ -62,7 +62,7 @@ export function renderDashboardView(state) {
     : `
       <section class="card hero-visual">
         <div>
-          <span class="badge-soft">Signed in via SSO (${esc(user.provider)}) · ${esc(user.name)}</span>
+          <span class="badge-soft">Welcome, ${esc(user.name)}${user.phone ? ` · ${esc(user.phone)}` : ''}</span>
           <h1>Current Estimated CEFR Level: ${esc(summary.currentCefr)}</h1>
           <p class="muted" style="margin:0 0 1rem;">
             Next recommended page: <strong>${esc(summary.nextRecommended.level)} · Page ${summary.nextRecommended.pageNumber}/100</strong>

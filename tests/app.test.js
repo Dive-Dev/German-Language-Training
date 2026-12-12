@@ -153,13 +153,26 @@ test('SSO login flow, session protection, and CEFR progress tracking work end-to
     const placementData = await placementRes.json();
     assert.equal(placementData.recommendedLevel, 'B2');
 
-    // Simple Sign Up & Log In flow
+    // Simple Sign Up (with phone validation) & Log In flow
+    const badPhoneSignup = await fetch(`${srv.baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Maya Lin',
+        email: 'maya@example.org',
+        phone: '123',
+        password: 'securepass123',
+      }),
+    });
+    assert.equal(badPhoneSignup.status, 400);
+
     const signupRes = await fetch(`${srv.baseUrl}/api/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: 'Maya Lin',
         email: 'maya@example.org',
+        phone: '+91 98765 43210',
         password: 'securepass123',
         targetCefr: 'C1',
       }),
@@ -173,6 +186,7 @@ test('SSO login flow, session protection, and CEFR progress tracking work end-to
       body: JSON.stringify({
         name: 'Maya Lin',
         email: 'maya@example.org',
+        phone: '+91 98765 43210',
         password: 'securepass123',
       }),
     });
@@ -198,6 +212,45 @@ test('SSO login flow, session protection, and CEFR progress tracking work end-to
     assert.equal(localMe.authenticated, true);
     assert.equal(localMe.user.email, 'maya@example.org');
     assert.equal(localMe.user.targetCefr, 'C1');
+
+    // Phone OTP validation, send, wrong OTP rejection, and valid OTP verification
+    const badOtpSend = await fetch(`${srv.baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: 'abc' }),
+    });
+    assert.equal(badOtpSend.status, 400);
+
+    const otpSend = await fetch(`${srv.baseUrl}/api/auth/otp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '+49 170 1234567' }),
+    });
+    assert.equal(otpSend.status, 200);
+    const otpData = await otpSend.json();
+    assert.match(otpData.demoOtp, /^\d{6}$/);
+
+    const badOtpVerify = await fetch(`${srv.baseUrl}/api/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '+491701234567', otp: '000000' }),
+    });
+    assert.equal(badOtpVerify.status, 400);
+
+    const goodOtpVerify = await fetch(`${srv.baseUrl}/api/auth/otp/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone: '+491701234567',
+        otp: otpData.demoOtp,
+        name: 'Lukas Meyer',
+        targetCefr: 'B1',
+      }),
+    });
+    assert.equal(goodOtpVerify.status, 200);
+    const otpVerifyJson = await goodOtpVerify.json();
+    assert.equal(otpVerifyJson.user.phone, '+491701234567');
+    assert.equal(otpVerifyJson.user.name, 'Lukas Meyer');
   } finally {
     await srv.close();
   }

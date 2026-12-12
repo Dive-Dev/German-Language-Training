@@ -890,6 +890,40 @@ th {
   color: #166534;
 }
 
+.phone-row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 0.45rem;
+  align-items: start;
+}
+
+.country-select {
+  min-height: 42px;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  background: var(--surface);
+  margin-bottom: 0.65rem;
+}
+
+.otp-preview-box {
+  background: #ecfeff;
+  border: 1px solid #67e8f9;
+  color: #0e7490;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  margin-bottom: 0.65rem;
+}
+
+.otp-code-input {
+  letter-spacing: 0.35em;
+  font-weight: 800;
+  text-align: center;
+  font-size: 1.15rem;
+}
+
 .en-revealable {
   margin-top: 0.25rem;
 }

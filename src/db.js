@@ -67,11 +67,31 @@ function createDatabase(dbPath) {
     CREATE TABLE IF NOT EXISTS local_accounts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL UNIQUE,
+      phone TEXT DEFAULT '',
       password_hash TEXT NOT NULL,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS otp_challenges (
+      phone TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0
+    );
   `);
+
+  // Safe migration for existing databases missing phone column on users/local_accounts
+  try { db.exec("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''"); } catch {}
+  try { db.exec("ALTER TABLE local_accounts ADD COLUMN phone TEXT DEFAULT ''"); } catch {}
+
+  function normalizeAndValidatePhone(rawPhone) {
+    const cleaned = String(rawPhone || '').replace(/[\s\-().]/g, '');
+    if (!/^\+[1-9]\d{6,14}$/.test(cleaned)) {
+      throw new Error('Enter a valid phone number with country code (7–15 digits, e.g., +49 170 1234567).');
+    }
+    return cleaned;
+  }
 
   const stmts = {
     findUserBySso: db.prepare('SELECT * FROM users WHERE sso_provider = ? AND sso_subject = ?'),
@@ -131,9 +151,22 @@ function createDatabase(dbPath) {
       SELECT * FROM quiz_attempts WHERE user_id = ? ORDER BY id DESC LIMIT 50
     `),
     findLocalAccountByEmail: db.prepare('SELECT * FROM local_accounts WHERE email = ?'),
+    findUserByPhone: db.prepare('SELECT * FROM users WHERE phone = ?'),
     insertLocalAccount: db.prepare(`
-      INSERT INTO local_accounts (email, password_hash, user_id) VALUES (?, ?, ?)
+      INSERT INTO local_accounts (email, phone, password_hash, user_id) VALUES (?, ?, ?, ?)
     `),
+    updateUserPhone: db.prepare("UPDATE users SET phone = ?, updated_at = datetime('now') WHERE id = ?"),
+    upsertOtpChallenge: db.prepare(`
+      INSERT INTO otp_challenges (phone, code_hash, expires_at, attempts)
+      VALUES (?, ?, ?, 0)
+      ON CONFLICT(phone) DO UPDATE SET
+        code_hash = excluded.code_hash,
+        expires_at = excluded.expires_at,
+        attempts = 0
+    `),
+    getOtpChallenge: db.prepare('SELECT * FROM otp_challenges WHERE phone = ?'),
+    incrementOtpAttempts: db.prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE phone = ?'),
+    deleteOtpChallenge: db.prepare('DELETE FROM otp_challenges WHERE phone = ?'),
   };
 
   function hashPassword(password) {
@@ -198,25 +231,30 @@ function createDatabase(dbPath) {
     getQuizAttempts(userId) {
       return stmts.getQuizAttemptsByUser.all(userId);
     },
-    signupLocalAccount({ name, email, password, targetCefr = 'B2' }) {
+    signupLocalAccount({ name, email, phone, password, targetCefr = 'B2' }) {
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
       if (!cleanEmail || !cleanEmail.includes('@')) {
         throw new Error('Please enter a valid email address.');
       }
+      const cleanPhone = normalizeAndValidatePhone(phone);
       if (!password || String(password).length < 6) {
         throw new Error('Password must be at least 6 characters.');
       }
       if (stmts.findLocalAccountByEmail.get(cleanEmail)) {
         throw new Error('An account with this email already exists. Please log in.');
       }
+      if (stmts.findUserByPhone.get(cleanPhone)) {
+        throw new Error('An account with this phone number already exists. Please log in with OTP.');
+      }
       const userInfo = stmts.insertUser.run('local', `local:${cleanEmail}`, cleanEmail, cleanName, '');
       const userId = Number(userInfo.lastInsertRowid);
+      stmts.updateUserPhone.run(cleanPhone, userId);
       const validCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
       if (validCefr.includes(targetCefr)) {
         stmts.updateUserPreferences.run(targetCefr, null, userId);
       }
-      stmts.insertLocalAccount.run(cleanEmail, hashPassword(String(password)), userId);
+      stmts.insertLocalAccount.run(cleanEmail, cleanPhone, hashPassword(String(password)), userId);
       return stmts.findUserById.get(userId);
     },
     loginLocalAccount({ email, password }) {
@@ -226,6 +264,55 @@ function createDatabase(dbPath) {
         throw new Error('Invalid email or password.');
       }
       return stmts.findUserById.get(acct.user_id);
+    },
+    createOtpChallenge(rawPhone) {
+      const cleanPhone = normalizeAndValidatePhone(rawPhone);
+      const code = String(crypto.randomInt(100000, 1000000));
+      const codeHash = crypto.createHash('sha256').update(`${cleanPhone}:${code}`).digest('hex');
+      const expiresAt = Date.now() + 5 * 60 * 1000;
+      stmts.upsertOtpChallenge.run(cleanPhone, codeHash, expiresAt);
+      return { phone: cleanPhone, otp: code, expiresInSeconds: 300 };
+    },
+    verifyOtpChallenge({ phone, otp, name, email, targetCefr = 'B2' }) {
+      const cleanPhone = normalizeAndValidatePhone(phone);
+      const cleanOtp = String(otp || '').trim();
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        throw new Error('Please enter the 6-digit OTP code.');
+      }
+      const challenge = stmts.getOtpChallenge.get(cleanPhone);
+      if (!challenge) {
+        throw new Error('No active OTP found for this phone. Please request a new OTP.');
+      }
+      if (Date.now() > challenge.expires_at) {
+        stmts.deleteOtpChallenge.run(cleanPhone);
+        throw new Error('OTP has expired. Please request a new code.');
+      }
+      if (challenge.attempts >= 3) {
+        stmts.deleteOtpChallenge.run(cleanPhone);
+        throw new Error('Too many wrong attempts. Please request a new OTP.');
+      }
+      const incomingHash = crypto.createHash('sha256').update(`${cleanPhone}:${cleanOtp}`).digest('hex');
+      const ok = crypto.timingSafeEqual(Buffer.from(incomingHash, 'hex'), Buffer.from(challenge.code_hash, 'hex'));
+      if (!ok) {
+        stmts.incrementOtpAttempts.run(cleanPhone);
+        throw new Error('Incorrect OTP code. Please try again.');
+      }
+      stmts.deleteOtpChallenge.run(cleanPhone);
+
+      let user = stmts.findUserByPhone.get(cleanPhone);
+      if (!user) {
+        const cleanName = String(name || '').trim() || `Learner ${cleanPhone.slice(-4)}`;
+        const cleanEmail = String(email || '').trim().toLowerCase() || `${cleanPhone.replace('+', '')}@phone.local`;
+        const info = stmts.insertUser.run('phone', `phone:${cleanPhone}`, cleanEmail, cleanName, '');
+        const userId = Number(info.lastInsertRowid);
+        stmts.updateUserPhone.run(cleanPhone, userId);
+        const validCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+        if (validCefr.includes(targetCefr)) {
+          stmts.updateUserPreferences.run(targetCefr, null, userId);
+        }
+        user = stmts.findUserById.get(userId);
+      }
+      return user;
     },
   };
 }

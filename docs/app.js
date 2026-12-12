@@ -7,17 +7,12 @@ import {
   renderCheatsheetView,
 } from './components.js';
 import {
-  getConfiguredProviders,
-  getEffectiveSsoConfig,
-  getRedirectUri,
-  saveSsoRuntimeConfig,
   getCurrentSessionUser,
-  signOutSso,
-  signUpSimple,
+  signOutAccount,
+  sendPhoneOtp,
+  completePhoneOtpLogin,
+  signUpWithPhoneOtp,
   loginSimple,
-  signInWithDemoSso,
-  startPkceLogin,
-  handlePkceCallbackIfPresent,
 } from './auth-client.js';
 import {
   loadUserProgressData,
@@ -120,72 +115,15 @@ function setAuthModalTab(tab) {
     btn.classList.toggle('active', btn.dataset.authTab === tab);
   });
   document.getElementById('simple-login-form').classList.toggle('hidden', tab !== 'login');
-  document.getElementById('simple-signup-form').classList.toggle('hidden', tab !== 'signup');
-  document.getElementById('sso-setup-form').classList.toggle('hidden', tab !== 'sso');
+  document.getElementById('phone-otp-panel').classList.toggle('hidden', tab !== 'phone');
+  document.getElementById('signup-panel').classList.toggle('hidden', tab !== 'signup');
   setAuthFeedback('');
 }
 
-function renderSsoProviderButtons() {
-  const providers = getConfiguredProviders();
-  const listEl = document.getElementById('sso-providers-list');
-  const demoDrawer = document.getElementById('demo-sso-drawer');
-
-  listEl.innerHTML = providers
-    .map((p) => {
-      if (p.enabled) {
-        return `
-          <button class="sso-provider-btn" type="button" data-sso-provider="${esc(p.id)}">
-            <span>Sign in with ${esc(p.name)}</span>
-            <span class="badge-soft">${p.id === 'demo' ? 'Instant SSO →' : 'PKCE SSO →'}</span>
-          </button>
-        `;
-      }
-      return `
-        <button class="sso-provider-btn" type="button" data-sso-configure="${esc(p.id)}">
-          <span>${esc(p.name)} SSO</span>
-          <span class="small muted">Click to configure →</span>
-        </button>
-      `;
-    })
-    .join('');
-
-  listEl.querySelectorAll('[data-sso-provider]').forEach((btn) => {
-    btn.onclick = async () => {
-      const id = btn.dataset.ssoProvider;
-      if (id === 'demo') {
-        demoDrawer.classList.toggle('hidden');
-        return;
-      }
-      try {
-        await startPkceLogin(id);
-      } catch (err) {
-        setAuthFeedback(err.message);
-      }
-    };
-  });
-
-  listEl.querySelectorAll('[data-sso-configure]').forEach((btn) => {
-    btn.onclick = () => {
-      setAuthModalTab('sso');
-    };
-  });
-}
-
 function openSsoModal(initialTab = 'login') {
-  const demoDrawer = document.getElementById('demo-sso-drawer');
-  demoDrawer.classList.add('hidden');
   setAuthModalTab(initialTab);
-  renderSsoProviderButtons();
-
-  const cfg = getEffectiveSsoConfig();
-  document.getElementById('sso-redirect-uri-box').textContent = getRedirectUri();
-  document.getElementById('cfg-google-client-id').value = cfg.google.clientId || '';
-  document.getElementById('cfg-oidc-name').value = cfg.oidc.name || '';
-  document.getElementById('cfg-oidc-client-id').value = cfg.oidc.clientId || '';
-  document.getElementById('cfg-oidc-auth-url').value = cfg.oidc.authorizeUrl || '';
-  document.getElementById('cfg-oidc-token-url').value = cfg.oidc.tokenUrl || '';
-  document.getElementById('cfg-oidc-userinfo-url').value = cfg.oidc.userinfoUrl || '';
-
+  document.getElementById('phone-verify-otp-form').classList.add('hidden');
+  document.getElementById('signup-verify-otp-form').classList.add('hidden');
   document.getElementById('sso-modal').classList.remove('hidden');
 }
 
@@ -262,7 +200,7 @@ function renderAuthSlot() {
     </div>
   `;
   document.getElementById('btn-logout').onclick = () => {
-    signOutSso();
+    signOutAccount();
     state.user = null;
     recomputeSummary();
     render();
@@ -541,19 +479,10 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-// Auth modal tabs, simple login/signup, SSO config & demo SSO
+// Auth modal tabs, Email login, Phone OTP login, and Sign Up with Phone OTP
 document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
   btn.onclick = () => setAuthModalTab(btn.dataset.authTab);
 });
-
-document.getElementById('toggle-sso-setup').onclick = () => {
-  const setupForm = document.getElementById('sso-setup-form');
-  if (setupForm.classList.contains('hidden')) {
-    setAuthModalTab('sso');
-  } else {
-    setAuthModalTab('login');
-  }
-};
 
 document.getElementById('simple-login-form').onsubmit = async (e) => {
   e.preventDefault();
@@ -570,58 +499,86 @@ document.getElementById('simple-login-form').onsubmit = async (e) => {
   }
 };
 
-document.getElementById('simple-signup-form').onsubmit = async (e) => {
+document.getElementById('phone-send-otp-form').onsubmit = async (e) => {
   e.preventDefault();
   setAuthFeedback('');
   try {
-    const name = document.getElementById('signup-name').value;
-    const email = document.getElementById('signup-email').value;
-    const password = document.getElementById('signup-password').value;
-    const targetCefr = document.getElementById('signup-cefr').value;
-    state.user = await signUpSimple({ name, email, password, targetCefr });
-    updateUserPreferences(state.user, { targetCefr });
-    closeSsoModal();
-    recomputeSummary();
-    render();
-    showAlert(`Welcome, ${state.user.name}! Your account is ready (Target: ${targetCefr}).`);
+    const countryCode = document.getElementById('otp-login-country').value;
+    const rawNumber = document.getElementById('otp-login-phone').value;
+    const res = await sendPhoneOtp(countryCode, rawNumber);
+    const preview = document.getElementById('otp-login-preview');
+    preview.innerHTML = `<strong>SMS Preview (${esc(res.phone)}):</strong> Your DeutschWeg OTP is <strong>${esc(res.demoOtp)}</strong> (valid 5 min)`;
+    document.getElementById('phone-verify-otp-form').classList.remove('hidden');
+    document.getElementById('otp-login-code').focus();
+    setAuthFeedback(`6-digit OTP sent to ${res.phone}.`, true);
   } catch (err) {
     setAuthFeedback(err.message);
   }
 };
 
-document.getElementById('sso-setup-form').onsubmit = (e) => {
+document.getElementById('phone-verify-otp-form').onsubmit = async (e) => {
   e.preventDefault();
-  saveSsoRuntimeConfig({
-    googleClientId: document.getElementById('cfg-google-client-id').value.trim(),
-    oidcName: document.getElementById('cfg-oidc-name').value.trim() || 'Enterprise SSO',
-    oidcClientId: document.getElementById('cfg-oidc-client-id').value.trim(),
-    oidcAuthorizeUrl: document.getElementById('cfg-oidc-auth-url').value.trim(),
-    oidcTokenUrl: document.getElementById('cfg-oidc-token-url').value.trim(),
-    oidcUserinfoUrl: document.getElementById('cfg-oidc-userinfo-url').value.trim(),
-  });
-  renderSsoProviderButtons();
-  setAuthFeedback('SSO configuration saved! Enabled SSO buttons are now active below.', true);
-};
-
-// Demo SSO preset buttons & form
-document.querySelectorAll('[data-demo-preset]').forEach((btn) => {
-  btn.onclick = () => {
-    const [name, email] = btn.dataset.demoPreset.split('|');
-    state.user = signInWithDemoSso({ name, email });
+  setAuthFeedback('');
+  try {
+    const countryCode = document.getElementById('otp-login-country').value;
+    const rawNumber = document.getElementById('otp-login-phone').value;
+    const name = document.getElementById('otp-login-name').value;
+    const otp = document.getElementById('otp-login-code').value;
+    state.user = await completePhoneOtpLogin({ countryCode, rawNumber, otp, name });
     closeSsoModal();
     recomputeSummary();
     render();
-  };
-});
+    showAlert(`Welcome, ${state.user.name}! Verified phone ${state.user.phone}.`);
+  } catch (err) {
+    setAuthFeedback(err.message);
+  }
+};
 
-document.getElementById('demo-sso-form').onsubmit = (e) => {
+document.getElementById('simple-signup-form').onsubmit = async (e) => {
   e.preventDefault();
-  const name = document.getElementById('demo-name').value;
-  const email = document.getElementById('demo-email').value;
-  state.user = signInWithDemoSso({ name, email });
-  closeSsoModal();
-  recomputeSummary();
-  render();
+  setAuthFeedback('');
+  try {
+    const countryCode = document.getElementById('signup-country').value;
+    const rawNumber = document.getElementById('signup-phone').value;
+    const res = await sendPhoneOtp(countryCode, rawNumber);
+    const preview = document.getElementById('signup-otp-preview');
+    preview.innerHTML = `<strong>SMS Preview (${esc(res.phone)}):</strong> Verification OTP is <strong>${esc(res.demoOtp)}</strong> (valid 5 min)`;
+    document.getElementById('signup-verify-otp-form').classList.remove('hidden');
+    document.getElementById('signup-otp-code').focus();
+    setAuthFeedback(`Verification OTP sent to ${res.phone}. Enter it below to finish signup.`, true);
+  } catch (err) {
+    setAuthFeedback(err.message);
+  }
+};
+
+document.getElementById('signup-verify-otp-form').onsubmit = async (e) => {
+  e.preventDefault();
+  setAuthFeedback('');
+  try {
+    const name = document.getElementById('signup-name').value;
+    const email = document.getElementById('signup-email').value;
+    const countryCode = document.getElementById('signup-country').value;
+    const rawNumber = document.getElementById('signup-phone').value;
+    const password = document.getElementById('signup-password').value;
+    const targetCefr = document.getElementById('signup-cefr').value;
+    const otp = document.getElementById('signup-otp-code').value;
+    state.user = await signUpWithPhoneOtp({
+      name,
+      email,
+      countryCode,
+      rawNumber,
+      password,
+      targetCefr,
+      otp,
+    });
+    updateUserPreferences(state.user, { targetCefr });
+    closeSsoModal();
+    recomputeSummary();
+    render();
+    showAlert(`Welcome, ${state.user.name}! Account created & phone ${state.user.phone} verified.`);
+  } catch (err) {
+    setAuthFeedback(err.message);
+  }
 };
 
 document.getElementById('mode-toggle').onclick = () => {
@@ -680,12 +637,7 @@ window.addEventListener('hashchange', async () => {
 });
 
 async function init() {
-  const callbackResult = await handlePkceCallbackIfPresent();
-  if (callbackResult.handled && callbackResult.error) {
-    showAlert(`SSO sign-in error: ${callbackResult.error}`);
-  }
-
-  state.user = callbackResult.user || getCurrentSessionUser();
+  state.user = getCurrentSessionUser();
   const manifestRes = await fetch('./data/manifest.json');
   if (!manifestRes.ok) throw new Error('Failed to load curriculum manifest.');
   state.manifest = await manifestRes.json();

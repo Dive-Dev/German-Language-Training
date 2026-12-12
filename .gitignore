@@ -2,8 +2,8 @@
 .env
 .env.local
 
-# Local SQLite database & WAL files
-data/
+# Local SQLite database & WAL files (root /data only, keep src/data and docs/data tracked!)
+/data/
 *.db
 *.db-shm
 *.db-wal
