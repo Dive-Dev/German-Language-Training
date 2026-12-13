@@ -136,6 +136,8 @@ select {
 }
 
 .nav-btn {
+  -webkit-appearance: none;
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -171,6 +173,8 @@ select {
 }
 
 .pill-btn {
+  -webkit-appearance: none;
+  appearance: none;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -438,6 +442,8 @@ select {
 
 .level-tab,
 .chip {
+  -webkit-appearance: none;
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -517,6 +523,8 @@ select {
 
 .unit-select,
 .text-input {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
   max-width: 100%;
   min-height: 42px;
@@ -1075,6 +1083,8 @@ th {
 }
 
 .side-nav-btn {
+  -webkit-appearance: none;
+  appearance: none;
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -1236,7 +1246,7 @@ th {
   .music-dock {
     left: 0.65rem;
     right: 0.65rem;
-    max-width: calc(100vw - 1.3rem);
+    max-width: calc(100% - 1.3rem);
     bottom: calc(0.75rem + env(safe-area-inset-bottom));
     justify-content: space-between;
     gap: 0.4rem;
