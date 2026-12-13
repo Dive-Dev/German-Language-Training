@@ -31,6 +31,14 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html {
@@ -557,7 +565,6 @@ select {
   gap: 0.4rem;
   overflow-x: auto;
   padding-bottom: 0.35rem;
-  scrollbar-width: thin;
 }
 
 .page-chip {
