@@ -488,6 +488,30 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'retake-exam-section') {
+    const section = actionEl.dataset.section;
+    if (section === 'reading') state.examQuizResult = null;
+    if (section === 'sprach') state.examSprachResult = null;
+    if (section === 'listening') state.examListeningResult = null;
+    render();
+    return;
+  }
+
+  if (action === 'retake-exam-mock') {
+    state.examQuizResult = null;
+    state.examSprachResult = null;
+    state.examListeningResult = null;
+    state.examTranscriptVisible = false;
+    render();
+    const draft = document.getElementById('exam-writing-draft');
+    if (draft) {
+      draft.value = '';
+      draft.dispatchEvent(new Event('input'));
+    }
+    showAlert('Mock exam reset! You can reattempt all sections from scratch.');
+    return;
+  }
+
   if (action === 'download-cheatsheet-pdf') {
     const originalText = actionEl.textContent;
     actionEl.disabled = true;
