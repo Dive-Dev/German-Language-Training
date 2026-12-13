@@ -155,6 +155,7 @@ function createDatabase(dbPath) {
     insertLocalAccount: db.prepare(`
       INSERT INTO local_accounts (email, phone, password_hash, user_id) VALUES (?, ?, ?, ?)
     `),
+    updateLocalAccountPassword: db.prepare('UPDATE local_accounts SET password_hash = ? WHERE email = ?'),
     updateUserPhone: db.prepare("UPDATE users SET phone = ?, updated_at = datetime('now') WHERE id = ?"),
     upsertOtpChallenge: db.prepare(`
       INSERT INTO otp_challenges (phone, code_hash, expires_at, attempts)
@@ -231,25 +232,28 @@ function createDatabase(dbPath) {
     getQuizAttempts(userId) {
       return stmts.getQuizAttemptsByUser.all(userId);
     },
-    signupLocalAccount({ name, email, phone, password, targetCefr = 'B2' }) {
+    signupLocalAccount({ name, email, phone = '', password, targetCefr = 'B2' }) {
       const cleanEmail = String(email || '').trim().toLowerCase();
       const cleanName = String(name || '').trim() || cleanEmail.split('@')[0];
       if (!cleanEmail || !cleanEmail.includes('@')) {
         throw new Error('Please enter a valid email address.');
       }
-      const cleanPhone = normalizeAndValidatePhone(phone);
+      const rawPhone = String(phone || '').trim();
+      const cleanPhone = rawPhone ? normalizeAndValidatePhone(rawPhone) : '';
       if (!password || String(password).length < 6) {
         throw new Error('Password must be at least 6 characters.');
       }
       if (stmts.findLocalAccountByEmail.get(cleanEmail)) {
         throw new Error('An account with this email already exists. Please log in.');
       }
-      if (stmts.findUserByPhone.get(cleanPhone)) {
-        throw new Error('An account with this phone number already exists. Please log in with OTP.');
+      if (cleanPhone && stmts.findUserByPhone.get(cleanPhone)) {
+        throw new Error('An account with this phone number already exists. Please log in.');
       }
       const userInfo = stmts.insertUser.run('local', `local:${cleanEmail}`, cleanEmail, cleanName, '');
       const userId = Number(userInfo.lastInsertRowid);
-      stmts.updateUserPhone.run(cleanPhone, userId);
+      if (cleanPhone) {
+        stmts.updateUserPhone.run(cleanPhone, userId);
+      }
       const validCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
       if (validCefr.includes(targetCefr)) {
         stmts.updateUserPreferences.run(targetCefr, null, userId);
@@ -264,6 +268,21 @@ function createDatabase(dbPath) {
         throw new Error('Invalid email or password.');
       }
       return stmts.findUserById.get(acct.user_id);
+    },
+    resetLocalPassword({ email, newPassword }) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        throw new Error('Please enter a valid email address.');
+      }
+      if (!newPassword || String(newPassword).length < 6) {
+        throw new Error('Password must be at least 6 characters.');
+      }
+      const acct = stmts.findLocalAccountByEmail.get(cleanEmail);
+      if (!acct) {
+        throw new Error('No account found with that email address.');
+      }
+      stmts.updateLocalAccountPassword.run(hashPassword(String(newPassword)), cleanEmail);
+      return { email: cleanEmail };
     },
     createOtpChallenge(rawPhone) {
       const cleanPhone = normalizeAndValidatePhone(rawPhone);

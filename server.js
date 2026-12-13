@@ -203,6 +203,20 @@ function createApp(overrides = {}) {
         return;
       }
 
+      if (req.method === 'POST' && pathname === '/api/auth/reset-password') {
+        try {
+          const body = await readJsonBody(req);
+          const result = db.resetLocalPassword({
+            email: body.email,
+            newPassword: body.newPassword,
+          });
+          sendJson(res, 200, { ok: true, email: result.email });
+        } catch (err) {
+          sendJson(res, 400, { error: err.message || 'Password reset failed.' });
+        }
+        return;
+      }
+
       if (req.method === 'POST' && pathname === '/api/auth/otp/send') {
         try {
           const body = await readJsonBody(req);

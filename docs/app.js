@@ -5,14 +5,15 @@ import {
   renderLessonsView,
   renderFlashcardsView,
   renderCheatsheetView,
+  renderExamPrepView,
 } from './components.js';
+import { EXAM_PREP_DATA } from './exam-prep.js';
 import {
   getCurrentSessionUser,
   signOutAccount,
-  sendPhoneOtp,
-  completePhoneOtpLogin,
-  signUpWithPhoneOtp,
+  signUpSimple,
   loginSimple,
+  resetPasswordSimple,
 } from './auth-client.js';
 import {
   loadUserProgressData,
@@ -40,6 +41,8 @@ const state = {
   selectedLevel: 'A1',
   selectedPageNumber: 1,
   selectedCheatsheetLevel: 'A1',
+  selectedExamLevel: 'A1',
+  examQuizResult: null,
   studyMode: 'bilingual',
   flashcardFilter: 'ALL',
   flashcardIndex: 0,
@@ -94,6 +97,7 @@ function parseHashRoute() {
   }
   if (h === '#/flashcards') state.view = 'flashcards';
   else if (h === '#/cheatsheet') state.view = 'cheatsheet';
+  else if (h === '#/exams') state.view = 'exams';
   else if (h === '#/lessons') state.view = 'lessons';
   else state.view = 'dashboard';
 }
@@ -115,15 +119,13 @@ function setAuthModalTab(tab) {
     btn.classList.toggle('active', btn.dataset.authTab === tab);
   });
   document.getElementById('simple-login-form').classList.toggle('hidden', tab !== 'login');
-  document.getElementById('phone-otp-panel').classList.toggle('hidden', tab !== 'phone');
   document.getElementById('signup-panel').classList.toggle('hidden', tab !== 'signup');
+  document.getElementById('reset-password-panel').classList.toggle('hidden', tab !== 'reset');
   setAuthFeedback('');
 }
 
 function openSsoModal(initialTab = 'login') {
   setAuthModalTab(initialTab);
-  document.getElementById('phone-verify-otp-form').classList.add('hidden');
-  document.getElementById('signup-verify-otp-form').classList.add('hidden');
   document.getElementById('sso-modal').classList.remove('hidden');
 }
 
@@ -235,6 +237,8 @@ function render() {
     root.innerHTML = renderFlashcardsView(state);
   } else if (state.view === 'cheatsheet') {
     root.innerHTML = renderCheatsheetView(state);
+  } else if (state.view === 'exams') {
+    root.innerHTML = renderExamPrepView(state);
   }
 
   bindDynamicEvents();
@@ -313,6 +317,31 @@ function bindDynamicEvents() {
       render();
     };
   }
+
+  const examReadingForm = document.getElementById('exam-reading-form');
+  if (examReadingForm) {
+    examReadingForm.onsubmit = (e) => {
+      e.preventDefault();
+      const level = examReadingForm.dataset.level || 'A1';
+      const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const formData = new FormData(examReadingForm);
+      let score = 0;
+      const breakdown = exam.reading.questions.map((q) => {
+        const val = formData.get(`exam-q-${q.id}`);
+        const chosen = val === null ? -1 : Number(val);
+        const correct = chosen === q.correctIndex;
+        if (correct) score += 1;
+        return { correct, expDe: q.expDe, expEn: q.expEn };
+      });
+      const total = exam.reading.questions.length;
+      const percentage = Math.round((score / Math.max(1, total)) * 100);
+      if (percentage >= 60) {
+        musicPlayer.playSuccessChime();
+      }
+      state.examQuizResult = { level, score, total, percentage, breakdown };
+      render();
+    };
+  }
 }
 
 document.addEventListener('click', async (e) => {
@@ -356,6 +385,13 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'select-cheatsheet-level') {
     state.selectedCheatsheetLevel = (actionEl.dataset.level || 'ALL').toUpperCase();
+    render();
+    return;
+  }
+
+  if (action === 'select-exam-level') {
+    state.selectedExamLevel = (actionEl.dataset.level || 'A1').toUpperCase();
+    state.examQuizResult = null;
     render();
     return;
   }
@@ -479,7 +515,7 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-// Auth modal tabs, Email login, Phone OTP login, and Sign Up with Phone OTP
+// Auth modal tabs, Email login, Sign Up, and Reset Password
 document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
   btn.onclick = () => setAuthModalTab(btn.dataset.authTab);
 });
@@ -499,36 +535,33 @@ document.getElementById('simple-login-form').onsubmit = async (e) => {
   }
 };
 
-document.getElementById('phone-send-otp-form').onsubmit = async (e) => {
-  e.preventDefault();
-  setAuthFeedback('');
-  try {
-    const countryCode = document.getElementById('otp-login-country').value;
-    const rawNumber = document.getElementById('otp-login-phone').value;
-    const res = await sendPhoneOtp(countryCode, rawNumber);
-    const preview = document.getElementById('otp-login-preview');
-    preview.innerHTML = `<strong>SMS Preview (${esc(res.phone)}):</strong> Your DeutschWeg OTP is <strong>${esc(res.demoOtp)}</strong> (valid 5 min)`;
-    document.getElementById('phone-verify-otp-form').classList.remove('hidden');
-    document.getElementById('otp-login-code').focus();
-    setAuthFeedback(`6-digit OTP sent to ${res.phone}.`, true);
-  } catch (err) {
-    setAuthFeedback(err.message);
+document.getElementById('forgot-password-btn').onclick = () => {
+  const loginEmail = document.getElementById('login-email').value.trim();
+  setAuthModalTab('reset');
+  if (loginEmail) {
+    document.getElementById('reset-email').value = loginEmail;
   }
+  document.getElementById('reset-email').focus();
 };
 
-document.getElementById('phone-verify-otp-form').onsubmit = async (e) => {
+document.getElementById('back-to-login-btn').onclick = () => {
+  setAuthModalTab('login');
+};
+
+document.getElementById('reset-password-form').onsubmit = async (e) => {
   e.preventDefault();
   setAuthFeedback('');
   try {
-    const countryCode = document.getElementById('otp-login-country').value;
-    const rawNumber = document.getElementById('otp-login-phone').value;
-    const name = document.getElementById('otp-login-name').value;
-    const otp = document.getElementById('otp-login-code').value;
-    state.user = await completePhoneOtpLogin({ countryCode, rawNumber, otp, name });
-    closeSsoModal();
-    recomputeSummary();
-    render();
-    showAlert(`Welcome, ${state.user.name}! Verified phone ${state.user.phone}.`);
+    const email = document.getElementById('reset-email').value;
+    const newPassword = document.getElementById('reset-new-password').value;
+    const confirmPassword = document.getElementById('reset-confirm-password').value;
+    const res = await resetPasswordSimple({ email, newPassword, confirmPassword });
+    document.getElementById('reset-password-form').reset();
+    setAuthModalTab('login');
+    document.getElementById('login-email').value = res.email;
+    document.getElementById('login-password').value = '';
+    document.getElementById('login-password').focus();
+    setAuthFeedback(`Password updated for ${res.email}. Please log in with your new password.`, true);
   } catch (err) {
     setAuthFeedback(err.message);
   }
@@ -538,44 +571,21 @@ document.getElementById('simple-signup-form').onsubmit = async (e) => {
   e.preventDefault();
   setAuthFeedback('');
   try {
-    const countryCode = document.getElementById('signup-country').value;
-    const rawNumber = document.getElementById('signup-phone').value;
-    const res = await sendPhoneOtp(countryCode, rawNumber);
-    const preview = document.getElementById('signup-otp-preview');
-    preview.innerHTML = `<strong>SMS Preview (${esc(res.phone)}):</strong> Verification OTP is <strong>${esc(res.demoOtp)}</strong> (valid 5 min)`;
-    document.getElementById('signup-verify-otp-form').classList.remove('hidden');
-    document.getElementById('signup-otp-code').focus();
-    setAuthFeedback(`Verification OTP sent to ${res.phone}. Enter it below to finish signup.`, true);
-  } catch (err) {
-    setAuthFeedback(err.message);
-  }
-};
-
-document.getElementById('signup-verify-otp-form').onsubmit = async (e) => {
-  e.preventDefault();
-  setAuthFeedback('');
-  try {
     const name = document.getElementById('signup-name').value;
     const email = document.getElementById('signup-email').value;
-    const countryCode = document.getElementById('signup-country').value;
-    const rawNumber = document.getElementById('signup-phone').value;
     const password = document.getElementById('signup-password').value;
     const targetCefr = document.getElementById('signup-cefr').value;
-    const otp = document.getElementById('signup-otp-code').value;
-    state.user = await signUpWithPhoneOtp({
+    state.user = await signUpSimple({
       name,
       email,
-      countryCode,
-      rawNumber,
       password,
       targetCefr,
-      otp,
     });
     updateUserPreferences(state.user, { targetCefr });
     closeSsoModal();
     recomputeSummary();
     render();
-    showAlert(`Welcome, ${state.user.name}! Account created & phone ${state.user.phone} verified.`);
+    showAlert(`Welcome, ${state.user.name}! Your account has been created.`);
   } catch (err) {
     setAuthFeedback(err.message);
   }

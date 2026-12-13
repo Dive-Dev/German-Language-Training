@@ -213,6 +213,54 @@ test('SSO login flow, session protection, and CEFR progress tracking work end-to
     assert.equal(localMe.user.email, 'maya@example.org');
     assert.equal(localMe.user.targetCefr, 'C1');
 
+    // Simple signup without phone/OTP and password reset flow
+    const simpleSignupRes = await fetch(`${srv.baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Jonas Weber',
+        email: 'jonas@example.org',
+        password: 'initialpass1',
+        targetCefr: 'B1',
+      }),
+    });
+    assert.equal(simpleSignupRes.status, 201);
+
+    const unknownResetRes = await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'missing@example.org', newPassword: 'newpassword1' }),
+    });
+    assert.equal(unknownResetRes.status, 400);
+
+    const shortResetRes = await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'jonas@example.org', newPassword: '123' }),
+    });
+    assert.equal(shortResetRes.status, 400);
+
+    const goodResetRes = await fetch(`${srv.baseUrl}/api/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'jonas@example.org', newPassword: 'newpassword1' }),
+    });
+    assert.equal(goodResetRes.status, 200);
+
+    const oldPassLoginRes = await fetch(`${srv.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'jonas@example.org', password: 'initialpass1' }),
+    });
+    assert.equal(oldPassLoginRes.status, 401);
+
+    const newPassLoginRes = await fetch(`${srv.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'jonas@example.org', password: 'newpassword1' }),
+    });
+    assert.equal(newPassLoginRes.status, 200);
+
     // Phone OTP validation, send, wrong OTP rejection, and valid OTP verification
     const badOtpSend = await fetch(`${srv.baseUrl}/api/auth/otp/send`, {
       method: 'POST',
@@ -333,5 +381,21 @@ test('PDF exporter generates valid multi-page PDFs for Cheat Sheet and 100-page 
     assert.ok(levelText.includes('Page 100 of 100:'), `${code} PDF must include Page 100 of 100`);
     assert.ok(!levelText.includes('[Answer:'), `${code} PDF must NOT put answers inline on lesson pages`);
     assert.ok(levelText.includes(`${code} Answer Key`), `${code} PDF must include Answer Key at end`);
+  }
+});
+
+test('Exam Prep covers all 6 CEFR levels (A1–C2) for telc, Goethe, ÖSD, and TestDaF', async () => {
+  const { EXAM_PREP_DATA } = await import('../docs/exam-prep.js');
+  for (const code of ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) {
+    const entry = EXAM_PREP_DATA[code];
+    assert.ok(entry, `Missing exam prep for ${code}`);
+    assert.ok(entry.exams.length >= 2);
+    assert.equal(entry.modules.length, 4);
+    assert.ok(entry.reading.passageDe.length > 50);
+    assert.ok(entry.reading.questions.length >= 2);
+    assert.ok(entry.writing.modelDe.length > 50);
+    assert.ok(entry.writing.redemittel.length >= 3);
+    assert.ok(entry.speaking.modelDe.length > 30);
+    assert.ok(entry.speaking.tips.length >= 2);
   }
 });

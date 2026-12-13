@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0f766e" />
-  <title>DeutschWeg — Learn German A1 to C2 (600 Pages · Bilingual EN+DE · CEFR Tracker)</title>
+  <title>DeutschWeg — Learn German A1 to C2 (Based on CEFR)</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="./config.js"></script>
 </head>
@@ -16,15 +16,16 @@
           <span class="brand-flag" aria-hidden="true">DE</span>
           <div>
             <strong>DeutschWeg</strong>
-            <span class="brand-sub">A1 – C2 · 600 Pages &amp; CEFR Tracker</span>
+            <span class="brand-sub">A1 – C2 · Based on CEFR</span>
           </div>
         </a>
 
         <nav class="main-nav desktop-only" aria-label="Primary navigation">
-          <button class="nav-btn active" data-view="dashboard">CEFR Tracker</button>
+          <button class="nav-btn active" data-view="dashboard">Dashboard</button>
           <button class="nav-btn" data-view="lessons">Lessons (100/Level)</button>
           <button class="nav-btn" data-view="flashcards">Quick Flashcards</button>
           <button class="nav-btn" data-view="cheatsheet">Grammar Cheat Sheet</button>
+          <button class="nav-btn" data-view="exams">Exam Prep (telc/Goethe)</button>
         </nav>
 
         <div class="topbar-actions">
@@ -61,13 +62,17 @@
         <span class="mobile-nav-icon" aria-hidden="true">📐</span>
         <span>Grammar</span>
       </button>
+      <button class="mobile-nav-btn" data-view="exams">
+        <span class="mobile-nav-icon" aria-hidden="true">🎓</span>
+        <span>Exams</span>
+      </button>
     </nav>
 
     <div id="sso-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sso-modal-title">
       <div class="modal-card">
         <div class="modal-header">
           <div>
-            <span class="badge-soft">Learner Account · Phone OTP &amp; Email</span>
+            <span class="badge-soft">Learner Account · Email &amp; Password</span>
             <h2 id="sso-modal-title">Sign In or Create Account</h2>
           </div>
           <button id="close-sso-modal" class="icon-btn" aria-label="Close modal">✕</button>
@@ -79,8 +84,7 @@
         <div id="auth-error-msg" class="auth-feedback hidden"></div>
 
         <div class="auth-tabs" role="tablist">
-          <button class="auth-tab active" type="button" id="tab-login" data-auth-tab="login">Email Login</button>
-          <button class="auth-tab" type="button" id="tab-phone" data-auth-tab="phone">Phone OTP</button>
+          <button class="auth-tab active" type="button" id="tab-login" data-auth-tab="login">Log In</button>
           <button class="auth-tab" type="button" id="tab-signup" data-auth-tab="signup">Sign Up</button>
         </div>
 
@@ -91,57 +95,34 @@
           <label class="small" for="login-password" style="font-weight:600;">Password</label>
           <input id="login-password" class="text-input" type="password" autocomplete="current-password" placeholder="Your password" required />
           <button class="btn btn-primary" type="submit" style="width:100%;">Log In</button>
+          <div style="text-align:right;margin-top:0.6rem;">
+            <button id="forgot-password-btn" class="btn btn-secondary btn-sm" type="button">Forgot password?</button>
+          </div>
         </form>
 
-        <!-- Phone + OTP Login Form -->
-        <div id="phone-otp-panel" class="auth-panel hidden">
-          <form id="phone-send-otp-form">
-            <label class="small" for="otp-login-phone" style="font-weight:600;">Phone Number (with Country Code)</label>
-            <div class="phone-row">
-              <select id="otp-login-country" class="country-select" aria-label="Country code">
-                <option value="+49">🇩🇪 +49</option>
-                <option value="+43">🇦🇹 +43</option>
-                <option value="+41">🇨🇭 +41</option>
-                <option value="+91" selected>🇮🇳 +91</option>
-                <option value="+1">🇺🇸 +1</option>
-                <option value="+44">🇬🇧 +44</option>
-                <option value="">Other (+...)</option>
-              </select>
-              <input id="otp-login-phone" class="text-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876543210" required />
-            </div>
-            <label class="small" for="otp-login-name" style="font-weight:600;">Your Name (for new learners)</label>
-            <input id="otp-login-name" class="text-input" type="text" autocomplete="name" placeholder="e.g., Alex Rivera" />
-            <button class="btn btn-secondary" type="submit" style="width:100%;">Send 6-Digit OTP</button>
+        <!-- Reset Password Panel -->
+        <div id="reset-password-panel" class="auth-panel hidden">
+          <form id="reset-password-form">
+            <label class="small" for="reset-email" style="font-weight:600;">Account Email</label>
+            <input id="reset-email" class="text-input" type="email" autocomplete="email" placeholder="you@example.com" required />
+            <label class="small" for="reset-new-password" style="font-weight:600;">New Password (min 6 chars)</label>
+            <input id="reset-new-password" class="text-input" type="password" autocomplete="new-password" minlength="6" placeholder="Enter new password" required />
+            <label class="small" for="reset-confirm-password" style="font-weight:600;">Confirm New Password</label>
+            <input id="reset-confirm-password" class="text-input" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter new password" required />
+            <button class="btn btn-primary" type="submit" style="width:100%;">Reset Password</button>
           </form>
-
-          <form id="phone-verify-otp-form" class="hidden" style="margin-top:0.85rem;">
-            <div id="otp-login-preview" class="otp-preview-box"></div>
-            <label class="small" for="otp-login-code" style="font-weight:600;">Enter 6-Digit OTP</label>
-            <input id="otp-login-code" class="text-input otp-code-input" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" required />
-            <button class="btn btn-primary" type="submit" style="width:100%;">Verify OTP &amp; Log In</button>
-          </form>
+          <div style="text-align:right;margin-top:0.6rem;">
+            <button id="back-to-login-btn" class="btn btn-secondary btn-sm" type="button">Back to Log In</button>
+          </div>
         </div>
 
-        <!-- Simple Sign Up Form with Phone Validation + OTP -->
+        <!-- Simple Sign Up Form -->
         <div id="signup-panel" class="auth-panel hidden">
           <form id="simple-signup-form">
             <label class="small" for="signup-name" style="font-weight:600;">Full Name</label>
             <input id="signup-name" class="text-input" type="text" autocomplete="name" placeholder="e.g., Maya Lin" required />
             <label class="small" for="signup-email" style="font-weight:600;">Email</label>
             <input id="signup-email" class="text-input" type="email" autocomplete="email" placeholder="maya@example.com" required />
-            <label class="small" for="signup-phone" style="font-weight:600;">Phone Number (Validated + OTP)</label>
-            <div class="phone-row">
-              <select id="signup-country" class="country-select" aria-label="Country code">
-                <option value="+49">🇩🇪 +49</option>
-                <option value="+43">🇦🇹 +43</option>
-                <option value="+41">🇨🇭 +41</option>
-                <option value="+91" selected>🇮🇳 +91</option>
-                <option value="+1">🇺🇸 +1</option>
-                <option value="+44">🇬🇧 +44</option>
-                <option value="">Other (+...)</option>
-              </select>
-              <input id="signup-phone" class="text-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="9876543210" required />
-            </div>
             <label class="small" for="signup-password" style="font-weight:600;">Password (min 6 chars)</label>
             <input id="signup-password" class="text-input" type="password" autocomplete="new-password" minlength="6" placeholder="Create a password" required />
             <label class="small" for="signup-cefr" style="font-weight:600;">Target German Level</label>
@@ -153,14 +134,7 @@
               <option value="C1">C1 — Advanced</option>
               <option value="C2">C2 — Mastery</option>
             </select>
-            <button id="signup-send-otp-btn" class="btn btn-primary" type="submit" style="width:100%;">Send Verification OTP</button>
-          </form>
-
-          <form id="signup-verify-otp-form" class="hidden" style="margin-top:0.85rem;">
-            <div id="signup-otp-preview" class="otp-preview-box"></div>
-            <label class="small" for="signup-otp-code" style="font-weight:600;">Enter 6-Digit Verification OTP</label>
-            <input id="signup-otp-code" class="text-input otp-code-input" type="text" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="123456" required />
-            <button class="btn btn-primary" type="submit" style="width:100%;">Verify OTP &amp; Create Account</button>
+            <button class="btn btn-primary" type="submit" style="width:100%;">Create Account</button>
           </form>
         </div>
       </div>
