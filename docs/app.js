@@ -42,6 +42,7 @@ const state = {
   selectedPageNumber: 1,
   selectedCheatsheetLevel: 'A1',
   selectedExamLevel: 'A1',
+  selectedExamMockIndex: 0,
   selectedExamTab: 'overview',
   examQuizResult: null,
   examSprachResult: null,
@@ -328,21 +329,22 @@ function bindDynamicEvents() {
       e.preventDefault();
       const level = examReadingForm.dataset.level || 'A1';
       const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const mock = exam.mocks[state.selectedExamMockIndex] || exam.mocks[0];
       const formData = new FormData(examReadingForm);
       let score = 0;
-      const breakdown = exam.reading.questions.map((q) => {
+      const breakdown = mock.reading.questions.map((q) => {
         const val = formData.get(`exam-q-${q.id}`);
         const chosen = val === null ? -1 : Number(val);
         const correct = chosen === q.correctIndex;
         if (correct) score += 1;
         return { correct, expDe: q.expDe, expEn: q.expEn };
       });
-      const total = exam.reading.questions.length;
+      const total = mock.reading.questions.length;
       const percentage = Math.round((score / Math.max(1, total)) * 100);
       if (percentage >= 60) {
         musicPlayer.playSuccessChime();
       }
-      state.examQuizResult = { level, score, total, percentage, breakdown };
+      state.examQuizResult = { level, mockId: mock.id, score, total, percentage, breakdown };
       render();
     };
   }
@@ -353,9 +355,10 @@ function bindDynamicEvents() {
       e.preventDefault();
       const level = examSprachForm.dataset.level || 'A1';
       const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const mock = exam.mocks[state.selectedExamMockIndex] || exam.mocks[0];
       const formData = new FormData(examSprachForm);
       let score = 0;
-      const breakdown = (exam.sprachbausteine?.items || []).map((item) => {
+      const breakdown = (mock.sprachbausteine?.items || []).map((item) => {
         const val = formData.get(`exam-sb-${item.id}`);
         const chosen = val === null ? -1 : Number(val);
         const correct = chosen === item.correctIndex;
@@ -365,7 +368,7 @@ function bindDynamicEvents() {
       const total = breakdown.length;
       const percentage = Math.round((score / Math.max(1, total)) * 100);
       if (percentage >= 60) musicPlayer.playSuccessChime();
-      state.examSprachResult = { level, score, total, percentage, breakdown };
+      state.examSprachResult = { level, mockId: mock.id, score, total, percentage, breakdown };
       render();
     };
   }
@@ -376,9 +379,10 @@ function bindDynamicEvents() {
       e.preventDefault();
       const level = examListeningForm.dataset.level || 'A1';
       const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const mock = exam.mocks[state.selectedExamMockIndex] || exam.mocks[0];
       const formData = new FormData(examListeningForm);
       let score = 0;
-      const breakdown = (exam.listening?.questions || []).map((q) => {
+      const breakdown = (mock.listening?.questions || []).map((q) => {
         const val = formData.get(`exam-ls-${q.id}`);
         const chosen = val === null ? -1 : Number(val);
         const correct = chosen === q.correctIndex;
@@ -388,7 +392,7 @@ function bindDynamicEvents() {
       const total = breakdown.length;
       const percentage = Math.round((score / Math.max(1, total)) * 100);
       if (percentage >= 60) musicPlayer.playSuccessChime();
-      state.examListeningResult = { level, score, total, percentage, breakdown };
+      state.examListeningResult = { level, mockId: mock.id, score, total, percentage, breakdown };
       render();
     };
   }
@@ -397,7 +401,8 @@ function bindDynamicEvents() {
   const wordCountEl = document.getElementById('exam-word-count');
   if (writingDraft && wordCountEl) {
     const exam = EXAM_PREP_DATA[state.selectedExamLevel] || EXAM_PREP_DATA.A1;
-    const minWords = exam.writing?.minWords || 40;
+    const mock = exam.mocks[state.selectedExamMockIndex] || exam.mocks[0];
+    const minWords = mock.writing?.minWords || 40;
     writingDraft.oninput = () => {
       const words = writingDraft.value.trim() ? writingDraft.value.trim().split(/\s+/).length : 0;
       wordCountEl.textContent = `${words} / ${minWords} words`;
@@ -452,6 +457,17 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'select-exam-level') {
     state.selectedExamLevel = (actionEl.dataset.level || 'A1').toUpperCase();
+    state.selectedExamMockIndex = 0;
+    state.examQuizResult = null;
+    state.examSprachResult = null;
+    state.examListeningResult = null;
+    state.examTranscriptVisible = false;
+    render();
+    return;
+  }
+
+  if (action === 'select-exam-mock') {
+    state.selectedExamMockIndex = Number(actionEl.dataset.mockIndex) || 0;
     state.examQuizResult = null;
     state.examSprachResult = null;
     state.examListeningResult = null;

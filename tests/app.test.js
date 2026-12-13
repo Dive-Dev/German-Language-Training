@@ -384,22 +384,25 @@ test('PDF exporter generates valid multi-page PDFs for Cheat Sheet and 100-page 
   }
 });
 
-test('Exam Prep covers all 6 CEFR levels (A1–C2) for telc, Goethe, ÖSD, and TestDaF', async () => {
+test('Exam Prep covers all 6 CEFR levels (A1–C2) with multiple mocks for telc, Goethe, ÖSD, and TestDaF', async () => {
   const { EXAM_PREP_DATA } = await import('../docs/exam-prep.js');
   for (const code of ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) {
     const entry = EXAM_PREP_DATA[code];
     assert.ok(entry, `Missing exam prep for ${code}`);
     assert.ok(entry.exams.length >= 2);
     assert.equal(entry.modules.length, 4);
-    assert.ok(entry.reading.passageDe.length > 50);
-    assert.ok(entry.reading.questions.length >= 2);
-    assert.ok(entry.sprachbausteine.items.length >= 2);
-    assert.ok(entry.listening.scriptDe.length > 50);
-    assert.ok(entry.listening.questions.length >= 1);
-    assert.ok(entry.writing.modelDe.length > 50);
-    assert.ok(entry.writing.checklist.length >= 3);
-    assert.ok(entry.writing.redemittel.length >= 3);
-    assert.ok(entry.speaking.modelDe.length > 30);
-    assert.ok(entry.speaking.tips.length >= 2);
+    assert.ok(Array.isArray(entry.mocks) && entry.mocks.length >= 2, `${code} must have at least 2 mocks`);
+    for (const mock of entry.mocks) {
+      assert.ok(mock.reading.passageDe.length > 50);
+      assert.ok(mock.reading.questions.length >= 1);
+      assert.ok(mock.sprachbausteine.items.length >= 2);
+      assert.ok(mock.listening.scriptDe.length > 50);
+      assert.ok(mock.listening.questions.length >= 1);
+      assert.ok(mock.writing.modelDe.length > 50);
+      assert.ok(mock.writing.checklist.length >= 3);
+      assert.ok(mock.writing.redemittel.length >= 2);
+      assert.ok(mock.speaking.modelDe.length > 30);
+      assert.ok(mock.speaking.tips.length >= 1);
+    }
   }
 });

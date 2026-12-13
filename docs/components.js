@@ -773,6 +773,7 @@ export function renderCheatsheetView(state) {
 export function renderExamPrepView(state) {
   const {
     selectedExamLevel = 'A1',
+    selectedExamMockIndex = 0,
     selectedExamTab = 'overview',
     studyMode,
     examQuizResult,
@@ -782,9 +783,13 @@ export function renderExamPrepView(state) {
   } = state;
   const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const exam = EXAM_PREP_DATA[selectedExamLevel] || EXAM_PREP_DATA.A1;
-  const activeReading = examQuizResult && examQuizResult.level === exam.level ? examQuizResult : null;
-  const activeSprach = examSprachResult && examSprachResult.level === exam.level ? examSprachResult : null;
-  const activeListening = examListeningResult && examListeningResult.level === exam.level ? examListeningResult : null;
+  const mocks = exam.mocks || [];
+  const safeMockIdx = Math.max(0, Math.min(mocks.length - 1, Number(selectedExamMockIndex) || 0));
+  const mock = mocks[safeMockIdx] || mocks[0];
+
+  const activeReading = examQuizResult && examQuizResult.mockId === mock.id ? examQuizResult : null;
+  const activeSprach = examSprachResult && examSprachResult.mockId === mock.id ? examSprachResult : null;
+  const activeListening = examListeningResult && examListeningResult.mockId === mock.id ? examListeningResult : null;
 
   const subTabs = [
     { id: 'overview', label: '1. Format & Timing' },
@@ -826,16 +831,16 @@ export function renderExamPrepView(state) {
     tabBody = `
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-          <h2 style="margin:0;">${esc(exam.reading.title)}</h2>
-          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.reading.passageDe)}">🔊 Listen to Passage</button>
+          <h2 style="margin:0;">${esc(mock.reading.title)}</h2>
+          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(mock.reading.passageDe)}">🔊 Listen to Passage</button>
         </div>
         <div class="example-row" style="margin-top:0.75rem;">
-          <div style="white-space:pre-line;font-weight:500;">${esc(exam.reading.passageDe)}</div>
-          ${renderEnText(exam.reading.passageEn, studyMode, 'div', 'muted small')}
+          <div style="white-space:pre-line;font-weight:500;">${esc(mock.reading.passageDe)}</div>
+          ${renderEnText(mock.reading.passageEn, studyMode, 'div', 'muted small')}
         </div>
 
-        <form id="exam-reading-form" data-level="${esc(exam.level)}" style="margin-top:0.9rem;">
-          ${exam.reading.questions
+        <form id="exam-reading-form" data-level="${esc(exam.level)}" data-mock-id="${esc(mock.id)}" style="margin-top:0.9rem;">
+          ${mock.reading.questions
             .map(
               (q, idx) => `
             <div class="quiz-question">
@@ -857,7 +862,14 @@ export function renderExamPrepView(state) {
           `
             )
             .join('')}
-          <button type="submit" class="btn btn-primary">Check Reading Answers</button>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="btn btn-primary">Check Reading Answers</button>
+            ${
+              activeReading
+                ? '<button type="button" class="btn btn-secondary" data-action="retake-exam-section" data-section="reading">↻ Retake Reading</button>'
+                : ''
+            }
+          </div>
         </form>
 
         ${
@@ -884,13 +896,13 @@ export function renderExamPrepView(state) {
       </section>
 
       ${
-        exam.sprachbausteine
+        mock.sprachbausteine
           ? `
         <section class="card">
-          <h2 style="margin-top:0;">${esc(exam.sprachbausteine.title)}</h2>
+          <h2 style="margin-top:0;">${esc(mock.sprachbausteine.title)}</h2>
           <p class="small muted" style="margin-top:0;">Select the grammatically accurate word or connector for each gap (telc / Goethe style).</p>
-          <form id="exam-sprach-form" data-level="${esc(exam.level)}">
-            ${exam.sprachbausteine.items
+          <form id="exam-sprach-form" data-level="${esc(exam.level)}" data-mock-id="${esc(mock.id)}">
+            ${mock.sprachbausteine.items
               .map(
                 (item, idx) => `
               <div class="quiz-question">
@@ -911,7 +923,14 @@ export function renderExamPrepView(state) {
             `
               )
               .join('')}
-            <button type="submit" class="btn btn-primary">Check Sprachbausteine</button>
+            <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+              <button type="submit" class="btn btn-primary">Check Sprachbausteine</button>
+              ${
+                activeSprach
+                  ? '<button type="button" class="btn btn-secondary" data-action="retake-exam-section" data-section="sprach">↻ Retake Sprachbausteine</button>'
+                  : ''
+              }
+            </div>
           </form>
 
           ${
@@ -941,7 +960,7 @@ export function renderExamPrepView(state) {
       }
     `;
   } else if (selectedExamTab === 'listening') {
-    const ls = exam.listening;
+    const ls = mock.listening;
     tabBody = ls
       ? `
       <section class="card">
@@ -967,7 +986,7 @@ export function renderExamPrepView(state) {
             : ''
         }
 
-        <form id="exam-listening-form" data-level="${esc(exam.level)}" style="margin-top:0.9rem;">
+        <form id="exam-listening-form" data-level="${esc(exam.level)}" data-mock-id="${esc(mock.id)}" style="margin-top:0.9rem;">
           ${ls.questions
             .map(
               (q, idx) => `
@@ -990,7 +1009,14 @@ export function renderExamPrepView(state) {
           `
             )
             .join('')}
-          <button type="submit" class="btn btn-primary">Check Listening Answers</button>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="btn btn-primary">Check Listening Answers</button>
+            ${
+              activeListening
+                ? '<button type="button" class="btn btn-secondary" data-action="retake-exam-section" data-section="listening">↻ Retake Listening</button>'
+                : ''
+            }
+          </div>
         </form>
 
         ${
@@ -1018,17 +1044,17 @@ export function renderExamPrepView(state) {
     `
       : '';
   } else if (selectedExamTab === 'writing') {
-    const checklist = exam.writing.checklist || [];
-    const minWords = exam.writing.minWords || 40;
+    const checklist = mock.writing.checklist || [];
+    const minWords = mock.writing.minWords || 40;
     tabBody = `
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
           <h2 style="margin:0;">Schreiben (Writing) — Task, Practice &amp; Model</h2>
-          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.writing.modelDe)}">🔊 Listen to Model</button>
+          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(mock.writing.modelDe)}">🔊 Listen to Model</button>
         </div>
         <div class="tip-box" style="margin-top:0.75rem;">
-          <strong>Task (Target ~${minWords} words):</strong> ${esc(exam.writing.promptDe)}
-          ${renderEnText(exam.writing.promptEn, studyMode, 'div', 'small muted')}
+          <strong>Task (Target ~${minWords} words):</strong> ${esc(mock.writing.promptDe)}
+          ${renderEnText(mock.writing.promptEn, studyMode, 'div', 'small muted')}
         </div>
 
         <div style="margin-top:0.85rem;">
@@ -1063,13 +1089,13 @@ export function renderExamPrepView(state) {
 
         <div class="example-row" style="margin-top:0.9rem;">
           <div style="font-weight:700;margin-bottom:0.25rem;">High-Scoring Model Answer:</div>
-          <div style="white-space:pre-line;">${esc(exam.writing.modelDe)}</div>
-          ${renderEnText(exam.writing.modelEn, studyMode, 'div', 'small muted')}
+          <div style="white-space:pre-line;">${esc(mock.writing.modelDe)}</div>
+          ${renderEnText(mock.writing.modelEn, studyMode, 'div', 'small muted')}
         </div>
         <div style="margin-top:0.75rem;">
           <strong>Key Redemittel (Memorize for the Exam):</strong>
           <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
-            ${exam.writing.redemittel.map((r) => `<li class="small" style="margin-bottom:0.25rem;"><code>${esc(r)}</code></li>`).join('')}
+            ${mock.writing.redemittel.map((r) => `<li class="small" style="margin-bottom:0.25rem;"><code>${esc(r)}</code></li>`).join('')}
           </ul>
         </div>
       </section>
@@ -1079,19 +1105,19 @@ export function renderExamPrepView(state) {
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
           <h2 style="margin:0;">Sprechen (Speaking) &amp; Top Exam Tips</h2>
-          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.speaking.modelDe)}">🔊 Listen to Script</button>
+          <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(mock.speaking.modelDe)}">🔊 Listen to Script</button>
         </div>
-        <p class="small" style="margin:0.6rem 0 0.2rem;"><strong>Speaking Prompt:</strong> ${esc(exam.speaking.taskDe)}</p>
-        ${renderEnText(exam.speaking.taskEn, studyMode, 'div', 'small muted')}
+        <p class="small" style="margin:0.6rem 0 0.2rem;"><strong>Speaking Prompt:</strong> ${esc(mock.speaking.taskDe)}</p>
+        ${renderEnText(mock.speaking.taskEn, studyMode, 'div', 'small muted')}
         <div class="example-row" style="margin-top:0.75rem;">
           <div style="font-weight:700;margin-bottom:0.25rem;">Sample Speaking Response:</div>
-          <div>${esc(exam.speaking.modelDe)}</div>
-          ${renderEnText(exam.speaking.modelEn, studyMode, 'div', 'small muted')}
+          <div>${esc(mock.speaking.modelDe)}</div>
+          ${renderEnText(mock.speaking.modelEn, studyMode, 'div', 'small muted')}
         </div>
         <div class="tip-box" style="margin-top:0.75rem;">
           <strong>Examiner Tips for ${esc(exam.level)}:</strong>
           <ul style="margin:0.4rem 0 0;padding-left:1.25rem;">
-            ${exam.speaking.tips.map((t) => `<li class="small" style="margin-bottom:0.25rem;">${esc(t)}</li>`).join('')}
+            ${mock.speaking.tips.map((t) => `<li class="small" style="margin-bottom:0.25rem;">${esc(t)}</li>`).join('')}
           </ul>
         </div>
       </section>
@@ -1101,8 +1127,13 @@ export function renderExamPrepView(state) {
   return `
     <div style="display:grid;gap:1.1rem;">
       <section class="card">
-        <span class="badge-soft">Official Exam Training · Goethe · telc · ÖSD · TestDaF</span>
-        <h1 style="margin:0.35rem 0;">German Exam Prep (${esc(exam.level)})</h1>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <div>
+            <span class="badge-soft">Official Exam Training · Goethe · telc · ÖSD · TestDaF</span>
+            <h1 style="margin:0.35rem 0 0;">German Exam Prep (${esc(exam.level)})</h1>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="retake-exam-mock">↻ Reattempt Full Mock</button>
+        </div>
         <p class="muted" style="margin:0 0 0.9rem;">
           Practice authentic Lesen, Sprachbausteine, Hören, Schreiben, and Sprechen tasks tailored to clear Goethe-Zertifikat, telc Deutsch, ÖSD, and TestDaF/DSH exams.
         </p>
@@ -1112,6 +1143,17 @@ export function renderExamPrepView(state) {
               (lvl) => `
             <button class="level-tab ${selectedExamLevel === lvl ? 'active' : ''}" data-action="select-exam-level" data-level="${lvl}">
               ${lvl} Exam Prep
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="level-tabs" style="margin-bottom:0.85rem;">
+          ${mocks
+            .map(
+              (m, idx) => `
+            <button class="level-tab ${safeMockIdx === idx ? 'active' : ''}" data-action="select-exam-mock" data-mock-index="${idx}">
+              ${esc(m.title)}
             </button>
           `
             )
