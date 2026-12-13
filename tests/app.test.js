@@ -406,3 +406,17 @@ test('Exam Prep covers all 6 CEFR levels (A1–C2) with multiple mocks for telc,
     }
   }
 });
+
+test('Short Stories cover all 6 CEFR levels (A1–C2) with bilingual paragraphs, vocab, and quizzes', async () => {
+  const { SHORT_STORIES } = await import('../docs/stories.js');
+  for (const code of ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) {
+    const stories = SHORT_STORIES[code];
+    assert.ok(Array.isArray(stories) && stories.length >= 3, `${code} must have at least 3 stories`);
+    for (const story of stories) {
+      assert.ok(story.titleDe.length > 3 && story.titleEn.length > 3);
+      assert.ok(story.paragraphs.length >= 2);
+      assert.ok(story.keyVocab.length >= 3);
+      assert.ok(story.questions.length >= 3);
+    }
+  }
+});

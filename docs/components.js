@@ -1,4 +1,5 @@
 import { EXAM_PREP_DATA } from './exam-prep.js';
+import { SHORT_STORIES } from './stories.js';
 
 export function esc(str = '') {
   return String(str)
@@ -152,6 +153,12 @@ export function renderDashboardView(state) {
                 </button>
                 <button class="btn btn-secondary btn-sm" data-action="download-level-pdf" data-level="${esc(lvl.code)}" title="Download all 100 pages of ${esc(lvl.code)} as PDF">
                   ⬇ 100p PDF
+                </button>
+                <button class="btn btn-secondary btn-sm" data-action="open-stories-level" data-level="${esc(lvl.code)}" title="Read ${esc(lvl.code)} German Short Stories">
+                  📚 Stories
+                </button>
+                <button class="btn btn-secondary btn-sm" data-action="open-exam-level" data-level="${esc(lvl.code)}" title="Practice ${esc(lvl.code)} telc / Goethe Exam Prep">
+                  🎓 Exams
                 </button>
                 <button class="btn btn-secondary btn-sm" data-action="open-page" data-level="${esc(lvl.code)}" data-page="1">
                   Study ${esc(lvl.code)} →
@@ -1177,6 +1184,167 @@ export function renderExamPrepView(state) {
       </section>
 
       ${tabBody}
+    </div>
+  `;
+}
+
+export function renderStoriesView(state) {
+  const {
+    selectedStoryLevel = 'A1',
+    selectedStoryIndex = 0,
+    studyMode,
+    storyQuizResult,
+  } = state;
+  const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const stories = SHORT_STORIES[selectedStoryLevel] || SHORT_STORIES.A1;
+  const safeIdx = Math.max(0, Math.min(stories.length - 1, Number(selectedStoryIndex) || 0));
+  const story = stories[safeIdx] || stories[0];
+  const fullGermanText = story.paragraphs.map((p) => p.de).join(' ');
+  const activeResult = storyQuizResult && storyQuizResult.storyId === story.id ? storyQuizResult : null;
+
+  return `
+    <div style="display:grid;gap:1.1rem;">
+      <section class="card">
+        <span class="badge-soft">Bilingual Reading · Kurzgeschichten (A1–C2)</span>
+        <h1 style="margin:0.35rem 0;">German Short Stories (${esc(story.level)})</h1>
+        <p class="muted" style="margin:0 0 0.9rem;">
+          Build reading fluency and natural vocabulary with graded German stories, German audio playback, and comprehension checks. Switch to <strong>DE Focus</strong> in the top bar to test yourself without English.
+        </p>
+
+        <div class="level-tabs">
+          ${levels
+            .map(
+              (lvl) => `
+            <button class="level-tab ${selectedStoryLevel === lvl ? 'active' : ''}" data-action="select-story-level" data-level="${lvl}">
+              ${lvl} Stories
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+
+        <div class="level-tabs" style="margin-bottom:0;">
+          ${stories
+            .map(
+              (st, idx) => `
+            <button class="level-tab ${safeIdx === idx ? 'active' : ''}" data-action="select-story" data-story-index="${idx}">
+              ${idx + 1}. ${esc(st.titleDe)}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">
+          <div>
+            <span class="badge-soft">${esc(story.theme)} · ~${story.readingMinutes} min read</span>
+            <h2 style="margin:0.35rem 0 0.15rem;">${esc(story.titleDe)}</h2>
+            ${renderEnText(story.titleEn, studyMode, 'div', 'small muted')}
+          </div>
+          <button class="btn btn-primary btn-sm" data-action="speak" data-text="${esc(fullGermanText)}">🔊 Listen to Full Story</button>
+        </div>
+
+        <div style="display:grid;gap:0.75rem;">
+          ${story.paragraphs
+            .map(
+              (p) => `
+            <div class="example-row">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.6rem;">
+                <div style="font-size:1rem;font-weight:500;">${esc(p.de)}</div>
+                <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(p.de)}" title="Listen to paragraph">🔊</button>
+              </div>
+              ${renderEnText(p.en, studyMode, 'div', 'small muted')}
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-top:0;">Key Vocabulary &amp; Expressions</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>German</th><th>English</th><th>Grammar / Usage Note</th><th>Audio</th></tr>
+            </thead>
+            <tbody>
+              ${story.keyVocab
+                .map(
+                  (v) => `
+                <tr>
+                  <td><strong>${esc(v.de)}</strong></td>
+                  <td>${renderEnText(v.en, studyMode, 'span')}</td>
+                  <td class="small muted">${esc(v.note)}</td>
+                  <td><button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(v.de)}">🔊</button></td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin-top:0;">Story Comprehension Check</h2>
+        <form id="story-quiz-form" data-story-id="${esc(story.id)}">
+          ${story.questions
+            .map(
+              (q, idx) => `
+            <div class="quiz-question">
+              <div style="font-weight:700;">${idx + 1}. ${esc(q.promptDe)}</div>
+              ${renderEnText(q.promptEn, studyMode, 'div', 'small muted')}
+              <div style="margin-top:0.4rem;">
+                ${q.options
+                  .map(
+                    (opt, oIdx) => `
+                  <label class="quiz-option">
+                    <input type="radio" name="story-q-${esc(q.id)}" value="${oIdx}" required />
+                    <span>${esc(opt)}</span>
+                  </label>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="btn btn-primary">Check Story Answers</button>
+            ${
+              activeResult
+                ? '<button type="button" class="btn btn-secondary" data-action="retake-story-quiz">↻ Retake Story Quiz</button>'
+                : ''
+            }
+          </div>
+        </form>
+
+        ${
+          activeResult
+            ? `
+          <div class="tip-box" style="margin-top:0.9rem;">
+            <strong>Score: ${activeResult.score} / ${activeResult.total} (${activeResult.percentage}%)</strong>
+            <div style="margin-top:0.5rem;display:grid;gap:0.45rem;">
+              ${activeResult.breakdown
+                .map(
+                  (b, i) => `
+                <div class="small">
+                  <strong>Q${i + 1}:</strong> ${b.correct ? '✅ Correct' : '❌ Incorrect'} — ${esc(b.expDe)}
+                  <span class="muted">(${esc(b.expEn)})</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </section>
     </div>
   `;
 }

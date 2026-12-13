@@ -6,8 +6,10 @@ import {
   renderFlashcardsView,
   renderCheatsheetView,
   renderExamPrepView,
+  renderStoriesView,
 } from './components.js';
 import { EXAM_PREP_DATA } from './exam-prep.js';
+import { SHORT_STORIES } from './stories.js';
 import {
   getCurrentSessionUser,
   signOutAccount,
@@ -44,6 +46,9 @@ const state = {
   selectedExamLevel: 'A1',
   selectedExamMockIndex: 0,
   selectedExamTab: 'overview',
+  selectedStoryLevel: 'A1',
+  selectedStoryIndex: 0,
+  storyQuizResult: null,
   examQuizResult: null,
   examSprachResult: null,
   examListeningResult: null,
@@ -102,6 +107,7 @@ function parseHashRoute() {
   }
   if (h === '#/flashcards') state.view = 'flashcards';
   else if (h === '#/cheatsheet') state.view = 'cheatsheet';
+  else if (h === '#/stories') state.view = 'stories';
   else if (h === '#/exams') state.view = 'exams';
   else if (h === '#/lessons') state.view = 'lessons';
   else state.view = 'dashboard';
@@ -242,6 +248,8 @@ function render() {
     root.innerHTML = renderFlashcardsView(state);
   } else if (state.view === 'cheatsheet') {
     root.innerHTML = renderCheatsheetView(state);
+  } else if (state.view === 'stories') {
+    root.innerHTML = renderStoriesView(state);
   } else if (state.view === 'exams') {
     root.innerHTML = renderExamPrepView(state);
   }
@@ -397,6 +405,29 @@ function bindDynamicEvents() {
     };
   }
 
+  const storyQuizForm = document.getElementById('story-quiz-form');
+  if (storyQuizForm) {
+    storyQuizForm.onsubmit = (e) => {
+      e.preventDefault();
+      const stories = SHORT_STORIES[state.selectedStoryLevel] || SHORT_STORIES.A1;
+      const story = stories[state.selectedStoryIndex] || stories[0];
+      const formData = new FormData(storyQuizForm);
+      let score = 0;
+      const breakdown = story.questions.map((q) => {
+        const val = formData.get(`story-q-${q.id}`);
+        const chosen = val === null ? -1 : Number(val);
+        const correct = chosen === q.correctIndex;
+        if (correct) score += 1;
+        return { correct, expDe: q.expDe, expEn: q.expEn };
+      });
+      const total = story.questions.length;
+      const percentage = Math.round((score / Math.max(1, total)) * 100);
+      if (percentage >= 66) musicPlayer.playSuccessChime();
+      state.storyQuizResult = { storyId: story.id, score, total, percentage, breakdown };
+      render();
+    };
+  }
+
   const writingDraft = document.getElementById('exam-writing-draft');
   const wordCountEl = document.getElementById('exam-word-count');
   if (writingDraft && wordCountEl) {
@@ -451,6 +482,27 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'select-cheatsheet-level') {
     state.selectedCheatsheetLevel = (actionEl.dataset.level || 'ALL').toUpperCase();
+    render();
+    return;
+  }
+
+  if (action === 'select-story-level') {
+    state.selectedStoryLevel = (actionEl.dataset.level || 'A1').toUpperCase();
+    state.selectedStoryIndex = 0;
+    state.storyQuizResult = null;
+    render();
+    return;
+  }
+
+  if (action === 'select-story') {
+    state.selectedStoryIndex = Number(actionEl.dataset.storyIndex) || 0;
+    state.storyQuizResult = null;
+    render();
+    return;
+  }
+
+  if (action === 'retake-story-quiz') {
+    state.storyQuizResult = null;
     render();
     return;
   }
@@ -563,6 +615,31 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'open-page') {
     await openLevelPage(actionEl.dataset.level, Number(actionEl.dataset.page || 1));
+    return;
+  }
+
+  if (action === 'open-stories-level') {
+    state.view = 'stories';
+    state.selectedStoryLevel = (actionEl.dataset.level || 'A1').toUpperCase();
+    state.selectedStoryIndex = 0;
+    state.storyQuizResult = null;
+    updateHashRoute();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+
+  if (action === 'open-exam-level') {
+    state.view = 'exams';
+    state.selectedExamLevel = (actionEl.dataset.level || 'A1').toUpperCase();
+    state.selectedExamMockIndex = 0;
+    state.examQuizResult = null;
+    state.examSprachResult = null;
+    state.examListeningResult = null;
+    state.examTranscriptVisible = false;
+    updateHashRoute();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
 

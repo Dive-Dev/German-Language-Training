@@ -1028,7 +1028,7 @@ th {
     bottom: 0;
     z-index: 45;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     background: var(--surface-glass);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
