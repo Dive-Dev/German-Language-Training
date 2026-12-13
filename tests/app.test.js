@@ -394,10 +394,10 @@ test('Exam Prep covers all 6 CEFR levels (A1–C2) with multiple mocks for telc,
     assert.ok(Array.isArray(entry.mocks) && entry.mocks.length >= 2, `${code} must have at least 2 mocks`);
     for (const mock of entry.mocks) {
       assert.ok(mock.reading.passageDe.length > 50);
-      assert.ok(mock.reading.questions.length >= 3, `${mock.id} needs >= 3 reading questions`);
-      assert.ok(mock.sprachbausteine.items.length >= 4, `${mock.id} needs >= 4 sprachbausteine items`);
+      assert.ok(mock.reading.questions.length >= 5, `${mock.id} needs >= 5 reading questions`);
+      assert.ok(mock.sprachbausteine.items.length >= 6, `${mock.id} needs >= 6 sprachbausteine items`);
       assert.ok(mock.listening.scriptDe.length > 50);
-      assert.ok(mock.listening.questions.length >= 2, `${mock.id} needs >= 2 listening questions`);
+      assert.ok(mock.listening.questions.length >= 4, `${mock.id} needs >= 4 listening questions`);
       assert.ok(mock.writing.modelDe.length > 50);
       assert.ok(mock.writing.checklist.length >= 3);
       assert.ok(mock.writing.redemittel.length >= 2);
