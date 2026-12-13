@@ -771,38 +771,35 @@ export function renderCheatsheetView(state) {
 }
 
 export function renderExamPrepView(state) {
-  const { selectedExamLevel = 'A1', studyMode, examQuizResult } = state;
+  const {
+    selectedExamLevel = 'A1',
+    selectedExamTab = 'overview',
+    studyMode,
+    examQuizResult,
+    examSprachResult,
+    examListeningResult,
+    examTranscriptVisible = false,
+  } = state;
   const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const exam = EXAM_PREP_DATA[selectedExamLevel] || EXAM_PREP_DATA.A1;
-  const activeResult = examQuizResult && examQuizResult.level === exam.level ? examQuizResult : null;
+  const activeReading = examQuizResult && examQuizResult.level === exam.level ? examQuizResult : null;
+  const activeSprach = examSprachResult && examSprachResult.level === exam.level ? examSprachResult : null;
+  const activeListening = examListeningResult && examListeningResult.level === exam.level ? examListeningResult : null;
 
-  return `
-    <div style="display:grid;gap:1.1rem;">
-      <section class="card">
-        <span class="badge-soft">Official Exam Training · Goethe · telc · ÖSD · TestDaF</span>
-        <h1 style="margin:0.35rem 0;">German Exam Prep (${esc(exam.level)})</h1>
-        <p class="muted" style="margin:0 0 0.9rem;">
-          Practice authentic reading passages, writing templates, speaking scripts, and Redemittel tailored to clear Goethe-Zertifikat, telc Deutsch, ÖSD, and TestDaF/DSH exams.
-        </p>
-        <div class="filter-chips" style="margin-bottom:0.9rem;">
-          ${levels
-            .map(
-              (lvl) => `
-            <button class="chip ${selectedExamLevel === lvl ? 'active' : ''}" data-action="select-exam-level" data-level="${lvl}">
-              ${lvl} Exam Prep
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-        <div class="tip-box">
-          <strong>Target Exams:</strong> ${exam.exams.map((e) => esc(e)).join(' · ')}<br />
-          <strong>Passing Standard:</strong> ${esc(exam.passRule)}
-        </div>
-      </section>
+  const subTabs = [
+    { id: 'overview', label: '1. Format & Timing' },
+    { id: 'reading', label: '2. Lesen & Sprachbausteine' },
+    { id: 'listening', label: '3. Hören Drill' },
+    { id: 'writing', label: '4. Schreiben & Redemittel' },
+    { id: 'speaking', label: '5. Sprechen & Tips' },
+  ];
 
+  let tabBody = '';
+
+  if (selectedExamTab === 'overview') {
+    tabBody = `
       <section class="card">
-        <h2 style="margin-top:0;">1. Exam Structure &amp; Timing (${esc(exam.level)})</h2>
+        <h2 style="margin-top:0;">Exam Structure &amp; Timing (${esc(exam.level)})</h2>
         <div class="table-wrap">
           <table>
             <thead>
@@ -824,10 +821,12 @@ export function renderExamPrepView(state) {
           </table>
         </div>
       </section>
-
+    `;
+  } else if (selectedExamTab === 'reading') {
+    tabBody = `
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-          <h2 style="margin:0;">2. ${esc(exam.reading.title)}</h2>
+          <h2 style="margin:0;">${esc(exam.reading.title)}</h2>
           <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.reading.passageDe)}">🔊 Listen to Passage</button>
         </div>
         <div class="example-row" style="margin-top:0.75rem;">
@@ -858,16 +857,16 @@ export function renderExamPrepView(state) {
           `
             )
             .join('')}
-          <button type="submit" class="btn btn-primary">Check Exam Answers</button>
+          <button type="submit" class="btn btn-primary">Check Reading Answers</button>
         </form>
 
         ${
-          activeResult
+          activeReading
             ? `
           <div class="tip-box" style="margin-top:0.9rem;">
-            <strong>Mock Score: ${activeResult.score} / ${activeResult.total} (${activeResult.percentage}%)</strong>
+            <strong>Lesen Score: ${activeReading.score} / ${activeReading.total} (${activeReading.percentage}%)</strong>
             <div style="margin-top:0.5rem;display:grid;gap:0.45rem;">
-              ${activeResult.breakdown
+              ${activeReading.breakdown
                 .map(
                   (b, i) => `
                 <div class="small">
@@ -884,16 +883,185 @@ export function renderExamPrepView(state) {
         }
       </section>
 
+      ${
+        exam.sprachbausteine
+          ? `
+        <section class="card">
+          <h2 style="margin-top:0;">${esc(exam.sprachbausteine.title)}</h2>
+          <p class="small muted" style="margin-top:0;">Select the grammatically accurate word or connector for each gap (telc / Goethe style).</p>
+          <form id="exam-sprach-form" data-level="${esc(exam.level)}">
+            ${exam.sprachbausteine.items
+              .map(
+                (item, idx) => `
+              <div class="quiz-question">
+                <div style="font-weight:700;">${idx + 1}. ${esc(item.sentenceDe)}</div>
+                <div style="margin-top:0.4rem;display:flex;gap:0.6rem;flex-wrap:wrap;">
+                  ${item.options
+                    .map(
+                      (opt, oIdx) => `
+                    <label class="quiz-option" style="margin:0;">
+                      <input type="radio" name="exam-sb-${esc(item.id)}" value="${oIdx}" required />
+                      <span>${esc(opt)}</span>
+                    </label>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            `
+              )
+              .join('')}
+            <button type="submit" class="btn btn-primary">Check Sprachbausteine</button>
+          </form>
+
+          ${
+            activeSprach
+              ? `
+            <div class="tip-box" style="margin-top:0.9rem;">
+              <strong>Sprachbausteine Score: ${activeSprach.score} / ${activeSprach.total} (${activeSprach.percentage}%)</strong>
+              <div style="margin-top:0.5rem;display:grid;gap:0.45rem;">
+                ${activeSprach.breakdown
+                  .map(
+                    (b, i) => `
+                  <div class="small">
+                    <strong>Gap ${i + 1}:</strong> ${b.correct ? '✅ Correct' : '❌ Incorrect'} — ${esc(b.expDe)}
+                    <span class="muted">(${esc(b.expEn)})</span>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+              : ''
+          }
+        </section>
+      `
+          : ''
+      }
+    `;
+  } else if (selectedExamTab === 'listening') {
+    const ls = exam.listening;
+    tabBody = ls
+      ? `
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-          <h2 style="margin:0;">3. Schreiben (Writing) — Task, Model &amp; Redemittel</h2>
+          <h2 style="margin:0;">${esc(ls.title)}</h2>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" data-action="speak" data-text="${esc(ls.scriptDe)}">🔊 Play Audio</button>
+            <button class="btn btn-secondary btn-sm" data-action="toggle-exam-transcript">
+              ${examTranscriptVisible ? 'Hide Transcript' : 'Show Transcript'}
+            </button>
+          </div>
+        </div>
+        <p class="small muted" style="margin:0.5rem 0 0;">Listen first without reading the transcript, just like in the real Goethe/telc exam.</p>
+
+        ${
+          examTranscriptVisible
+            ? `
+          <div class="example-row" style="margin-top:0.75rem;">
+            <div style="font-weight:500;">${esc(ls.scriptDe)}</div>
+            ${renderEnText(ls.scriptEn, studyMode, 'div', 'small muted')}
+          </div>
+        `
+            : ''
+        }
+
+        <form id="exam-listening-form" data-level="${esc(exam.level)}" style="margin-top:0.9rem;">
+          ${ls.questions
+            .map(
+              (q, idx) => `
+            <div class="quiz-question">
+              <div style="font-weight:700;">${idx + 1}. ${esc(q.promptDe)}</div>
+              ${renderEnText(q.promptEn, studyMode, 'div', 'small muted')}
+              <div style="margin-top:0.4rem;">
+                ${q.options
+                  .map(
+                    (opt, oIdx) => `
+                  <label class="quiz-option">
+                    <input type="radio" name="exam-ls-${esc(q.id)}" value="${oIdx}" required />
+                    <span>${esc(opt)}</span>
+                  </label>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+          <button type="submit" class="btn btn-primary">Check Listening Answers</button>
+        </form>
+
+        ${
+          activeListening
+            ? `
+          <div class="tip-box" style="margin-top:0.9rem;">
+            <strong>Hören Score: ${activeListening.score} / ${activeListening.total} (${activeListening.percentage}%)</strong>
+            <div style="margin-top:0.5rem;display:grid;gap:0.45rem;">
+              ${activeListening.breakdown
+                .map(
+                  (b, i) => `
+                <div class="small">
+                  <strong>Q${i + 1}:</strong> ${b.correct ? '✅ Correct' : '❌ Incorrect'} — ${esc(b.expDe)}
+                  <span class="muted">(${esc(b.expEn)})</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </section>
+    `
+      : '';
+  } else if (selectedExamTab === 'writing') {
+    const checklist = exam.writing.checklist || [];
+    const minWords = exam.writing.minWords || 40;
+    tabBody = `
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+          <h2 style="margin:0;">Schreiben (Writing) — Task, Practice &amp; Model</h2>
           <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.writing.modelDe)}">🔊 Listen to Model</button>
         </div>
         <div class="tip-box" style="margin-top:0.75rem;">
-          <strong>Task:</strong> ${esc(exam.writing.promptDe)}
+          <strong>Task (Target ~${minWords} words):</strong> ${esc(exam.writing.promptDe)}
           ${renderEnText(exam.writing.promptEn, studyMode, 'div', 'small muted')}
         </div>
-        <div class="example-row" style="margin-top:0.75rem;">
+
+        <div style="margin-top:0.85rem;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
+            <label class="small" for="exam-writing-draft" style="font-weight:700;">Your Practice Draft</label>
+            <span id="exam-word-count" class="small muted">0 / ${minWords} words</span>
+          </div>
+          <textarea id="exam-writing-draft" class="writing-textarea" placeholder="Write your German response here..."></textarea>
+        </div>
+
+        ${
+          checklist.length
+            ? `
+          <div style="margin-top:0.85rem;">
+            <strong class="small">Self-Check Exam Rubric:</strong>
+            <div style="display:grid;gap:0.35rem;margin-top:0.4rem;">
+              ${checklist
+                .map(
+                  (item) => `
+                <label class="quiz-option" style="margin:0;">
+                  <input type="checkbox" />
+                  <span class="small">${esc(item)}</span>
+                </label>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        <div class="example-row" style="margin-top:0.9rem;">
           <div style="font-weight:700;margin-bottom:0.25rem;">High-Scoring Model Answer:</div>
           <div style="white-space:pre-line;">${esc(exam.writing.modelDe)}</div>
           ${renderEnText(exam.writing.modelEn, studyMode, 'div', 'small muted')}
@@ -905,10 +1073,12 @@ export function renderExamPrepView(state) {
           </ul>
         </div>
       </section>
-
+    `;
+  } else if (selectedExamTab === 'speaking') {
+    tabBody = `
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;">
-          <h2 style="margin:0;">4. Sprechen (Speaking) &amp; Top Exam Tips</h2>
+          <h2 style="margin:0;">Sprechen (Speaking) &amp; Top Exam Tips</h2>
           <button class="btn btn-secondary btn-sm" data-action="speak" data-text="${esc(exam.speaking.modelDe)}">🔊 Listen to Script</button>
         </div>
         <p class="small" style="margin:0.6rem 0 0.2rem;"><strong>Speaking Prompt:</strong> ${esc(exam.speaking.taskDe)}</p>
@@ -925,6 +1095,46 @@ export function renderExamPrepView(state) {
           </ul>
         </div>
       </section>
+    `;
+  }
+
+  return `
+    <div style="display:grid;gap:1.1rem;">
+      <section class="card">
+        <span class="badge-soft">Official Exam Training · Goethe · telc · ÖSD · TestDaF</span>
+        <h1 style="margin:0.35rem 0;">German Exam Prep (${esc(exam.level)})</h1>
+        <p class="muted" style="margin:0 0 0.9rem;">
+          Practice authentic Lesen, Sprachbausteine, Hören, Schreiben, and Sprechen tasks tailored to clear Goethe-Zertifikat, telc Deutsch, ÖSD, and TestDaF/DSH exams.
+        </p>
+        <div class="level-tabs">
+          ${levels
+            .map(
+              (lvl) => `
+            <button class="level-tab ${selectedExamLevel === lvl ? 'active' : ''}" data-action="select-exam-level" data-level="${lvl}">
+              ${lvl} Exam Prep
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+        <div class="tip-box">
+          <strong>Target Exams:</strong> ${exam.exams.map((e) => esc(e)).join(' · ')}<br />
+          <strong>Passing Standard:</strong> ${esc(exam.passRule)}
+        </div>
+        <div class="exam-subtabs" role="tablist">
+          ${subTabs
+            .map(
+              (t) => `
+            <button class="exam-subtab ${selectedExamTab === t.id ? 'active' : ''}" data-action="select-exam-tab" data-tab="${t.id}">
+              ${esc(t.label)}
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </section>
+
+      ${tabBody}
     </div>
   `;
 }

@@ -42,7 +42,11 @@ const state = {
   selectedPageNumber: 1,
   selectedCheatsheetLevel: 'A1',
   selectedExamLevel: 'A1',
+  selectedExamTab: 'overview',
   examQuizResult: null,
+  examSprachResult: null,
+  examListeningResult: null,
+  examTranscriptVisible: false,
   studyMode: 'bilingual',
   flashcardFilter: 'ALL',
   flashcardIndex: 0,
@@ -342,6 +346,63 @@ function bindDynamicEvents() {
       render();
     };
   }
+
+  const examSprachForm = document.getElementById('exam-sprach-form');
+  if (examSprachForm) {
+    examSprachForm.onsubmit = (e) => {
+      e.preventDefault();
+      const level = examSprachForm.dataset.level || 'A1';
+      const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const formData = new FormData(examSprachForm);
+      let score = 0;
+      const breakdown = (exam.sprachbausteine?.items || []).map((item) => {
+        const val = formData.get(`exam-sb-${item.id}`);
+        const chosen = val === null ? -1 : Number(val);
+        const correct = chosen === item.correctIndex;
+        if (correct) score += 1;
+        return { correct, expDe: item.expDe, expEn: item.expEn };
+      });
+      const total = breakdown.length;
+      const percentage = Math.round((score / Math.max(1, total)) * 100);
+      if (percentage >= 60) musicPlayer.playSuccessChime();
+      state.examSprachResult = { level, score, total, percentage, breakdown };
+      render();
+    };
+  }
+
+  const examListeningForm = document.getElementById('exam-listening-form');
+  if (examListeningForm) {
+    examListeningForm.onsubmit = (e) => {
+      e.preventDefault();
+      const level = examListeningForm.dataset.level || 'A1';
+      const exam = EXAM_PREP_DATA[level] || EXAM_PREP_DATA.A1;
+      const formData = new FormData(examListeningForm);
+      let score = 0;
+      const breakdown = (exam.listening?.questions || []).map((q) => {
+        const val = formData.get(`exam-ls-${q.id}`);
+        const chosen = val === null ? -1 : Number(val);
+        const correct = chosen === q.correctIndex;
+        if (correct) score += 1;
+        return { correct, expDe: q.expDe, expEn: q.expEn };
+      });
+      const total = breakdown.length;
+      const percentage = Math.round((score / Math.max(1, total)) * 100);
+      if (percentage >= 60) musicPlayer.playSuccessChime();
+      state.examListeningResult = { level, score, total, percentage, breakdown };
+      render();
+    };
+  }
+
+  const writingDraft = document.getElementById('exam-writing-draft');
+  const wordCountEl = document.getElementById('exam-word-count');
+  if (writingDraft && wordCountEl) {
+    const exam = EXAM_PREP_DATA[state.selectedExamLevel] || EXAM_PREP_DATA.A1;
+    const minWords = exam.writing?.minWords || 40;
+    writingDraft.oninput = () => {
+      const words = writingDraft.value.trim() ? writingDraft.value.trim().split(/\s+/).length : 0;
+      wordCountEl.textContent = `${words} / ${minWords} words`;
+    };
+  }
 }
 
 document.addEventListener('click', async (e) => {
@@ -392,6 +453,21 @@ document.addEventListener('click', async (e) => {
   if (action === 'select-exam-level') {
     state.selectedExamLevel = (actionEl.dataset.level || 'A1').toUpperCase();
     state.examQuizResult = null;
+    state.examSprachResult = null;
+    state.examListeningResult = null;
+    state.examTranscriptVisible = false;
+    render();
+    return;
+  }
+
+  if (action === 'select-exam-tab') {
+    state.selectedExamTab = actionEl.dataset.tab || 'overview';
+    render();
+    return;
+  }
+
+  if (action === 'toggle-exam-transcript') {
+    state.examTranscriptVisible = !state.examTranscriptVisible;
     render();
     return;
   }

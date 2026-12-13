@@ -393,7 +393,11 @@ test('Exam Prep covers all 6 CEFR levels (A1–C2) for telc, Goethe, ÖSD, and T
     assert.equal(entry.modules.length, 4);
     assert.ok(entry.reading.passageDe.length > 50);
     assert.ok(entry.reading.questions.length >= 2);
+    assert.ok(entry.sprachbausteine.items.length >= 2);
+    assert.ok(entry.listening.scriptDe.length > 50);
+    assert.ok(entry.listening.questions.length >= 1);
     assert.ok(entry.writing.modelDe.length > 50);
+    assert.ok(entry.writing.checklist.length >= 3);
     assert.ok(entry.writing.redemittel.length >= 3);
     assert.ok(entry.speaking.modelDe.length > 30);
     assert.ok(entry.speaking.tips.length >= 2);
