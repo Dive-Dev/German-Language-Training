@@ -11,15 +11,19 @@ export function esc(str = '') {
 }
 
 export function speakGerman(text) {
-  if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'de-DE';
-  utter.rate = 0.92;
-  const voices = window.speechSynthesis.getVoices();
-  const germanVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
-  if (germanVoice) utter.voice = germanVoice;
-  window.speechSynthesis.speak(utter);
+  try {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'de-DE';
+    utter.rate = 0.92;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    const germanVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+    if (germanVoice) utter.voice = germanVoice;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Gracefully ignore in browsers with restricted speech synthesis
+  }
 }
 
 function renderEnText(text, studyMode, tag = 'div', extraClass = '') {

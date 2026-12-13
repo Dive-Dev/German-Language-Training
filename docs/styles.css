@@ -72,6 +72,7 @@ select {
   top: 0;
   z-index: 30;
   background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
 }
@@ -192,6 +193,8 @@ select {
 }
 
 .btn {
+  -webkit-appearance: none;
+  appearance: none;
   border: none;
   border-radius: 12px;
   min-height: 44px;
@@ -880,6 +883,7 @@ th {
   padding: 1.4rem;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
   max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
 }
 
@@ -1175,6 +1179,7 @@ th {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
     background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
     padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
@@ -1220,6 +1225,7 @@ th {
   gap: 0.5rem;
   background: rgba(15, 23, 42, 0.93);
   color: #f8fafc;
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   padding: 0.45rem 0.7rem;
   border-radius: 999px;
