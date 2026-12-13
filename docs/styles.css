@@ -1030,8 +1030,7 @@ th {
   color: var(--muted);
 }
 
-/* Mobile Bottom Nav & Side Drawer */
-.mobile-bottom-nav,
+/* Mobile Side Drawer */
 .mobile-only {
   display: none;
 }
@@ -1110,7 +1109,7 @@ th {
 
 @media (max-width: 960px) {
   body {
-    padding-bottom: 9rem;
+    padding-bottom: 5.5rem;
   }
   .desktop-only {
     display: none !important;
@@ -1169,44 +1168,6 @@ th {
   }
   .cefr-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .mobile-bottom-nav {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 45;
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    background: var(--surface-glass);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    border-top: 1px solid var(--border);
-    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom));
-  }
-  .mobile-nav-btn {
-    background: transparent;
-    border: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.15rem;
-    min-height: 44px;
-    padding: 0.35rem 0.15rem;
-    font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--muted);
-    cursor: pointer;
-    border-radius: 10px;
-  }
-  .mobile-nav-btn.active {
-    color: var(--primary);
-    background: var(--primary-soft);
-  }
-  .mobile-nav-icon {
-    font-size: 1.12rem;
-    line-height: 1;
   }
   input.text-input,
   select.unit-select {
@@ -1276,7 +1237,7 @@ th {
     left: 0.65rem;
     right: 0.65rem;
     max-width: calc(100vw - 1.3rem);
-    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
     justify-content: space-between;
     gap: 0.4rem;
     padding: 0.4rem 0.55rem;

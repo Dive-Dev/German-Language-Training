@@ -223,7 +223,7 @@ function renderAuthSlot() {
 function render() {
   renderAuthSlot();
 
-  document.querySelectorAll('.nav-btn, .mobile-nav-btn, .side-nav-btn').forEach((btn) => {
+  document.querySelectorAll('.nav-btn, .side-nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === state.view);
   });
 
@@ -450,7 +450,7 @@ document.addEventListener('click', async (e) => {
   const blurTarget = e.target.closest('.en-blur');
   if (blurTarget) blurTarget.classList.toggle('revealed');
 
-  const navBtn = e.target.closest('.nav-btn, .mobile-nav-btn, .side-nav-btn');
+  const navBtn = e.target.closest('.nav-btn, .side-nav-btn');
   if (navBtn) {
     closeSideNav();
     const view = navBtn.dataset.view;
