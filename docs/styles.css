@@ -37,7 +37,6 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   max-width: 100%;
-  overflow-x: hidden;
 }
 
 body {
@@ -48,7 +47,7 @@ body {
   line-height: 1.58;
   padding-bottom: 5.5rem;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 button,
@@ -908,11 +907,20 @@ th {
 }
 
 .icon-btn {
+  -webkit-appearance: none;
+  appearance: none;
   background: var(--surface-alt);
   border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
   border-radius: 10px;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -1048,6 +1056,7 @@ th {
   inset: 0;
   background: rgba(15, 23, 42, 0.48);
   z-index: 54;
+  cursor: pointer;
 }
 
 .side-nav-drawer {

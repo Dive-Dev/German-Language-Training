@@ -481,6 +481,16 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'open-side-nav') {
+    openSideNav();
+    return;
+  }
+
+  if (action === 'close-side-nav') {
+    closeSideNav();
+    return;
+  }
+
   if (action === 'open-placement') {
     openPlacementModal();
     return;
@@ -816,9 +826,6 @@ document.getElementById('side-mode-toggle').onclick = () => {
   toggleStudyMode();
   closeSideNav();
 };
-document.getElementById('menu-toggle-btn').onclick = openSideNav;
-document.getElementById('close-side-nav').onclick = closeSideNav;
-document.getElementById('side-nav-backdrop').onclick = closeSideNav;
 
 document.getElementById('brand-link').onclick = (e) => {
   e.preventDefault();

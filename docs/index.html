@@ -14,7 +14,7 @@
   <div id="app">
     <header class="topbar">
       <div class="topbar-inner">
-        <button id="menu-toggle-btn" class="icon-btn mobile-only" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+        <button id="menu-toggle-btn" class="icon-btn mobile-only" type="button" data-action="open-side-nav" aria-label="Open navigation menu" aria-expanded="false">☰</button>
         <a href="#/dashboard" class="brand" id="brand-link">
           <span class="brand-flag" aria-hidden="true">DE</span>
           <div>
@@ -42,7 +42,7 @@
     </header>
 
     <!-- Slide-out Side Navigation Drawer for Mobile & Small Windows -->
-    <div id="side-nav-backdrop" class="side-nav-backdrop hidden"></div>
+    <div id="side-nav-backdrop" class="side-nav-backdrop hidden" data-action="close-side-nav"></div>
     <aside id="side-nav-drawer" class="side-nav-drawer hidden" aria-label="Side navigation">
       <div class="side-nav-header">
         <div style="display:flex;align-items:center;gap:0.55rem;">
@@ -52,7 +52,7 @@
             <span class="brand-sub" style="display:block;">A1 – C2</span>
           </div>
         </div>
-        <button id="close-side-nav" class="icon-btn" type="button" aria-label="Close navigation menu">✕</button>
+        <button id="close-side-nav" class="icon-btn" type="button" data-action="close-side-nav" aria-label="Close navigation menu">✕</button>
       </div>
 
       <nav class="side-nav-links" aria-label="Drawer navigation">
