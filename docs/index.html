@@ -12,6 +12,7 @@
   <div id="app">
     <header class="topbar">
       <div class="topbar-inner">
+        <button id="menu-toggle-btn" class="icon-btn mobile-only" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
         <a href="#/dashboard" class="brand" id="brand-link">
           <span class="brand-flag" aria-hidden="true">DE</span>
           <div>
@@ -30,13 +31,43 @@
         </nav>
 
         <div class="topbar-actions">
-          <button id="mode-toggle" class="pill-btn" title="Switch between Bilingual (EN+DE) and German Focus mode">
+          <button id="mode-toggle" class="pill-btn desktop-only" title="Switch between Bilingual (EN+DE) and German Focus mode">
             EN + DE
           </button>
           <div id="auth-slot"></div>
         </div>
       </div>
     </header>
+
+    <!-- Slide-out Side Navigation Drawer for Mobile & Small Windows -->
+    <div id="side-nav-backdrop" class="side-nav-backdrop hidden"></div>
+    <aside id="side-nav-drawer" class="side-nav-drawer hidden" aria-label="Side navigation">
+      <div class="side-nav-header">
+        <div style="display:flex;align-items:center;gap:0.55rem;">
+          <span class="brand-flag" aria-hidden="true">DE</span>
+          <div>
+            <strong>DeutschWeg</strong>
+            <span class="brand-sub" style="display:block;">A1 – C2</span>
+          </div>
+        </div>
+        <button id="close-side-nav" class="icon-btn" type="button" aria-label="Close navigation menu">✕</button>
+      </div>
+
+      <nav class="side-nav-links" aria-label="Drawer navigation">
+        <button class="side-nav-btn active" data-view="dashboard">🏠 Dashboard</button>
+        <button class="side-nav-btn" data-view="lessons">📖 Lessons (100/Level)</button>
+        <button class="side-nav-btn" data-view="flashcards">⚡ Quick Flashcards</button>
+        <button class="side-nav-btn" data-view="cheatsheet">📐 Grammar Cheat Sheet</button>
+        <button class="side-nav-btn" data-view="stories">📚 Short Stories</button>
+        <button class="side-nav-btn" data-view="exams">🎓 Exam Prep (telc/Goethe)</button>
+      </nav>
+
+      <div class="side-nav-footer">
+        <button id="side-mode-toggle" class="btn btn-secondary" type="button" style="width:100%;">
+          Language Mode: EN + DE
+        </button>
+      </div>
+    </aside>
 
     <main class="container">
       <div id="alert-banner" class="alert-banner hidden"></div>

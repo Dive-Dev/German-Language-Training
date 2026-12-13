@@ -223,13 +223,18 @@ function renderAuthSlot() {
 function render() {
   renderAuthSlot();
 
-  document.querySelectorAll('.nav-btn, .mobile-nav-btn').forEach((btn) => {
+  document.querySelectorAll('.nav-btn, .mobile-nav-btn, .side-nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === state.view);
   });
 
   const modeBtn = document.getElementById('mode-toggle');
   modeBtn.textContent = state.studyMode === 'bilingual' ? 'EN + DE' : 'DE Focus';
   modeBtn.classList.toggle('immersive', state.studyMode === 'immersive');
+  const sideModeBtn = document.getElementById('side-mode-toggle');
+  if (sideModeBtn) {
+    sideModeBtn.textContent =
+      state.studyMode === 'bilingual' ? 'Language Mode: EN + DE' : 'Language Mode: DE Focus';
+  }
 
   const root = document.getElementById('view-root');
   if (!state.manifest) {
@@ -445,8 +450,9 @@ document.addEventListener('click', async (e) => {
   const blurTarget = e.target.closest('.en-blur');
   if (blurTarget) blurTarget.classList.toggle('revealed');
 
-  const navBtn = e.target.closest('.nav-btn, .mobile-nav-btn');
+  const navBtn = e.target.closest('.nav-btn, .mobile-nav-btn, .side-nav-btn');
   if (navBtn) {
+    closeSideNav();
     const view = navBtn.dataset.view;
     if (view === 'lessons') {
       await openLevelPage(state.selectedLevel, state.selectedPageNumber);
@@ -784,14 +790,35 @@ document.getElementById('simple-signup-form').onsubmit = async (e) => {
   }
 };
 
-document.getElementById('mode-toggle').onclick = () => {
+function toggleStudyMode() {
   state.studyMode = state.studyMode === 'bilingual' ? 'immersive' : 'bilingual';
   if (state.user) {
     updateUserPreferences(state.user, { studyMode: state.studyMode });
     recomputeSummary();
   }
   render();
+}
+
+function openSideNav() {
+  document.getElementById('side-nav-drawer')?.classList.remove('hidden');
+  document.getElementById('side-nav-backdrop')?.classList.remove('hidden');
+  document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', 'true');
+}
+
+function closeSideNav() {
+  document.getElementById('side-nav-drawer')?.classList.add('hidden');
+  document.getElementById('side-nav-backdrop')?.classList.add('hidden');
+  document.getElementById('menu-toggle-btn')?.setAttribute('aria-expanded', 'false');
+}
+
+document.getElementById('mode-toggle').onclick = toggleStudyMode;
+document.getElementById('side-mode-toggle').onclick = () => {
+  toggleStudyMode();
+  closeSideNav();
 };
+document.getElementById('menu-toggle-btn').onclick = openSideNav;
+document.getElementById('close-side-nav').onclick = closeSideNav;
+document.getElementById('side-nav-backdrop').onclick = closeSideNav;
 
 document.getElementById('brand-link').onclick = (e) => {
   e.preventDefault();
