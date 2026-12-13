@@ -50,7 +50,7 @@ export function renderDashboardView(state) {
           <span class="badge-soft">600 Bilingual Pages (100/Level) · GitHub Pages Ready</span>
           <h1>Learn German A1 to C2 Easily (English + German)</h1>
           <p class="muted" style="max-width:640px;margin:0 0 1rem;">
-            100 structured pages per CEFR level (A1, A2, B1, B2, C1, C2) covering grammar, color-coded articles, German audio pronunciation, flashcards, and quizzes—built for every screen size.
+            100 structured pages per level (A1, A2, B1, B2, C1, C2) covering grammar, color-coded articles, German audio pronunciation, flashcards, and quizzes—built for every screen size.
           </p>
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
             <button class="btn btn-primary" data-action="open-sso">Sign In / Sign Up</button>
@@ -66,7 +66,7 @@ export function renderDashboardView(state) {
       <section class="card hero-visual">
         <div>
           <span class="badge-soft">Welcome, ${esc(user.name)}${user.phone ? ` · ${esc(user.phone)}` : ''}</span>
-          <h1>Current Estimated CEFR Level: ${esc(summary.currentCefr)}</h1>
+          <h1>Current Estimated Level: ${esc(summary.currentCefr)}</h1>
           <p class="muted" style="margin:0 0 1rem;">
             Next recommended page: <strong>${esc(summary.nextRecommended.level)} · Page ${summary.nextRecommended.pageNumber}/100</strong>
           </p>
@@ -92,14 +92,14 @@ export function renderDashboardView(state) {
   const statsHtml = `
     <section class="stats-grid">
       <div class="stat-card">
-        <div class="stat-label">Estimated CEFR Level</div>
+        <div class="stat-label">Estimated Level</div>
         <div class="stat-value">${esc(summary.currentCefr)}</div>
         <div class="small muted">Target: ${esc(summary.user?.targetCefr || 'B2')}</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Pages Completed</div>
         <div class="stat-value">${summary.totals.pagesCompleted} / ${manifest.totalPages}</div>
-        <div class="small muted">100 pages per CEFR level (${summary.overallPct}% overall)</div>
+        <div class="small muted">100 pages per level (${summary.overallPct}% overall)</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Vocabulary Mastered</div>
@@ -139,7 +139,7 @@ export function renderDashboardView(state) {
 
           <div>
             <div style="display:flex;justify-content:space-between;font-size:0.82rem;font-weight:600;margin-bottom:0.35rem;">
-              <span>CEFR Readiness: ${lvl.progressPct}%</span>
+              <span>Readiness: ${lvl.progressPct}%</span>
               <span>${lvl.pagesCompleted}/${lvl.totalPages} pages · ${lvl.vocabMastered}/${lvl.vocabTotal} words</span>
             </div>
             <div class="progress-track">
@@ -177,7 +177,7 @@ export function renderDashboardView(state) {
     <section class="card journey-banner">
       <img class="journey-art" src="./assets/cefr-journey.jpg" alt="German Alps, train, half-timbered house, and bilingual flashcards" loading="lazy" />
       <div>
-        <span class="badge-soft">Guided CEFR Journey</span>
+        <span class="badge-soft">Guided Learning Journey</span>
         <h2 style="margin:0.3rem 0 0.25rem;">Your Step-by-Step Path from A1 to C2</h2>
         <p class="small muted" style="margin:0 0 0.75rem;">
           Switch smoothly between <strong>EN + DE Mode</strong> and <strong>DE Focus Mode</strong>, play calm study music from the audio bar below, and listen to any sentence spoken aloud in German.
@@ -190,13 +190,13 @@ export function renderDashboardView(state) {
     </section>
     <section>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
-        <h2 style="margin:0;">CEFR Learning Roadmap (A1 to C2 · 600 Pages)</h2>
+        <h2 style="margin:0;">Learning Roadmap (A1 to C2 · 600 Pages)</h2>
       </div>
       <div class="cefr-grid">${cefrCardsHtml}</div>
     </section>
 
     <section class="card" style="margin-top:1.25rem;">
-      <h3 style="margin-top:0;">CEFR Skill Breakdown</h3>
+      <h3 style="margin-top:0;">Skill Breakdown</h3>
       <div class="stats-grid" style="margin-bottom:0;">
         <div>
           <div style="display:flex;justify-content:space-between;font-size:0.86rem;font-weight:600;">
@@ -389,7 +389,7 @@ export function renderLessonsView(state) {
   return `
     <div class="two-col">
       <aside class="card">
-        <div class="stat-label" style="margin-bottom:0.45rem;">CEFR Levels (100 Pages Each)</div>
+        <div class="stat-label" style="margin-bottom:0.45rem;">Levels (100 Pages Each)</div>
         <div class="level-tabs">${levelTabsHtml}</div>
 
         <label class="stat-label" for="unit-select" style="display:block;margin:0.6rem 0 0.3rem;">${esc(selectedLevel)} Units (10 Pages Each)</label>
@@ -470,7 +470,7 @@ export function renderLessonsView(state) {
           </div>
           ${quizHtml}
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.6rem;align-items:center;">
-            <button type="submit" class="btn btn-primary">Check Answers &amp; Save CEFR Score</button>
+            <button type="submit" class="btn btn-primary">Check Answers &amp; Save Score</button>
             ${
               pageNum < levelData.pagesCount
                 ? `<button type="button" class="btn btn-secondary" data-action="select-page" data-page="${pageNum + 1}">Continue to Page ${pageNum + 1} →</button>`
@@ -498,7 +498,7 @@ export function renderFlashcardsView(state) {
     return `
       <div class="card" style="text-align:center;padding:2.5rem;">
         <h2>All words in this filter are mastered!</h2>
-        <p class="muted">Switch to another CEFR level or review all 600 words.</p>
+        <p class="muted">Switch to another level or review all 600 words.</p>
         <button class="btn btn-primary" data-action="set-flashcard-filter" data-filter="ALL">Show All 600 Words</button>
       </div>
     `;
@@ -515,7 +515,7 @@ export function renderFlashcardsView(state) {
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
         <div>
           <h2 style="margin:0;">Quick Bilingual Flashcards (${manifest.totalVocab} Core Words)</h2>
-          <p class="small muted" style="margin:0.2rem 0 0;">Click card to flip between German and English. Rate recall to update your CEFR score.</p>
+          <p class="small muted" style="margin:0.2rem 0 0;">Click card to flip between German and English. Rate recall to update your mastery score.</p>
         </div>
         <div class="level-tabs" style="margin:0;">
           ${filters
@@ -642,7 +642,7 @@ export function renderCheatsheetView(state) {
         <div>
           <span class="badge-soft">Per-Level Cheat Sheets &amp; Offline PDFs</span>
           <h2 style="margin:0.25rem 0 0.2rem;">Grammar Cheat Sheets (A1 to C2)</h2>
-          <p class="small muted" style="margin:0;">Pick any CEFR level below to view its tailored grammar cheat sheet or download it as a printable PDF.</p>
+          <p class="small muted" style="margin:0;">Pick any level below to view its tailored grammar cheat sheet or download it as a printable PDF.</p>
         </div>
         <button class="btn btn-primary" data-action="download-cheatsheet-pdf">⬇ Download Master Cheat Sheet (PDF)</button>
       </section>

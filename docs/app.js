@@ -148,7 +148,7 @@ function openPlacementModal() {
   const body = document.getElementById('placement-body');
   const qs = state.manifest.placementQuestions || [];
   body.innerHTML = `
-    <p class="small muted">Answer 6 quick A1–C2 questions to find your recommended starting CEFR level.</p>
+    <p class="small muted">Answer 6 quick A1–C2 questions to find your recommended starting level.</p>
     <form id="placement-form">
       ${qs
         .map(
@@ -169,7 +169,7 @@ function openPlacementModal() {
       `
         )
         .join('')}
-      <button type="submit" class="btn btn-primary">Find My CEFR Level</button>
+      <button type="submit" class="btn btn-primary">Find My Level</button>
     </form>
   `;
   document.getElementById('placement-modal').classList.remove('hidden');
@@ -233,7 +233,7 @@ function render() {
 
   const root = document.getElementById('view-root');
   if (!state.manifest) {
-    root.innerHTML = '<div class="loading-state">Loading A1–C2 CEFR curriculum...</div>';
+    root.innerHTML = '<div class="loading-state">Loading A1–C2 curriculum...</div>';
     return;
   }
 
